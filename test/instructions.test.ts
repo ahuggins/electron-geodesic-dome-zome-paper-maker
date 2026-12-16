@@ -6,7 +6,11 @@ import { PAGE_SIZES_CM } from '../src/renderer/units.ts';
 import { samples } from './helpers.ts';
 
 test('the instruction page fits on the paper for every shape', () => {
-  const steps = buildSteps({ structure: 'zome', onePerJoint: true, windows: true });
+  const steps = buildSteps({
+    structure: 'zome',
+    onePerJoint: true,
+    windows: { film: true, first: 8, last: 10 },
+  });
   for (const { width, height } of Object.values(PAGE_SIZES_CM)) {
     for (const { name, data } of samples) {
       const svg = buildInstructionsSvg(

@@ -102,14 +102,15 @@ function inset(corners: Point[], distance: number): Point[] {
 /**
  * Flattens every panel. With onePerJoint, a shared edge gets a tab on only
  * one of its two panels; base edges keep theirs. Panels whose id is in
- * `windows` get a hole to cut out.
+ * `windows` get a hole to cut out, or with `film` are marked to print clear.
  */
 export function flattenPanels(
   panels: PanelInstance[],
   {
     onePerJoint = false,
     windows = new Set<number>(),
-  }: { onePerJoint?: boolean; windows?: ReadonlySet<number> } = {},
+    film = false,
+  }: { onePerJoint?: boolean; windows?: ReadonlySet<number>; film?: boolean } = {},
 ) {
   const claimed = new Set<string>();
   const pointKey = (p: Vec3) => p.map((n) => n.toFixed(4)).join();
@@ -122,6 +123,7 @@ export function flattenPanels(
       return !onePerJoint || first;
     });
     const flat = flattenPanel(panel, { tabEdges });
-    return windows.has(panel.id) ? { ...flat, cutout: inset(flat.corners, FRAME) } : flat;
+    if (!windows.has(panel.id)) return flat;
+    return film ? { ...flat, film } : { ...flat, cutout: inset(flat.corners, FRAME) };
   });
 }

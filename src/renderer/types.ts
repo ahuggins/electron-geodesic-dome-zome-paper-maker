@@ -49,6 +49,8 @@ export interface FlatPanel {
   foldEdges: [Point, Point][];
   /** For a window, the hole to cut, with corners in the same order as `corners`. */
   cutout?: Point[];
+  /** A window to be printed whole on clear film. */
+  film?: boolean;
   labelPositions: { point: Point; label: string }[];
   panelId: number;
   typeName?: string;

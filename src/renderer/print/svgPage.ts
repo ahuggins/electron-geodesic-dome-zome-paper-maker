@@ -1,5 +1,5 @@
 import { AUTHOR, REPO_URL } from './credit.ts';
-import type { PlacedPanel, Point } from '../types.ts';
+import type { FlatPanel, PlacedPanel, Point } from '../types.ts';
 
 interface PageSize {
   pageWidthCm: number;
@@ -11,6 +11,34 @@ function openPage({ pageWidthCm, pageHeightCm }: PageSize) {
     `<svg xmlns="http://www.w3.org/2000/svg" width="${pageWidthCm}cm" height="${pageHeightCm}cm" viewBox="0 0 ${pageWidthCm} ${pageHeightCm}">`,
     `<rect x="0" y="0" width="${pageWidthCm}" height="${pageHeightCm}" fill="white" />`,
   ];
+}
+
+/** An SVG transform that turns text to run along a to b, never upside down. */
+function alongEdge([ax, ay]: Point, [bx, by]: Point, x: number, y: number) {
+  let angle = (Math.atan2(by - ay, bx - ax) * 180) / Math.PI;
+  if (angle > 90) angle -= 180;
+  if (angle <= -90) angle += 180;
+  return ` transform="rotate(${angle.toFixed(1)} ${x.toFixed(3)} ${y.toFixed(3)})" dominant-baseline="central"`;
+}
+
+/**
+ * Where "Window" goes on a film panel, so those sheets can be told apart without
+ * marking the glass: beside the letter in the longest glue tab. A panel with no
+ * tab gets it just inside an edge, where the neighbouring tab will cover it.
+ */
+function filmMark({ corners, foldEdges, labelPositions, markTop }: FlatPanel) {
+  const sides = corners.map((a, i) => {
+    const b = corners[(i + 1) % corners.length];
+    const tabbed = foldEdges.some(([start]) => start[0] === a[0] && start[1] === a[1]);
+    return { a, b, label: labelPositions[i].point, tabbed, length: Math.hypot(b[0] - a[0], b[1] - a[1]) };
+  });
+  // A zome's row name already sits on the first side.
+  const free = markTop ? sides.slice(1) : sides;
+  const tabbed = free.filter((s) => s.tabbed);
+  const { a, b, label, length } = (tabbed.length ? tabbed : free).sort((p, q) => q.length - p.length)[0];
+  const shift = Math.max(0.5, length * 0.25) / length;
+  const point: Point = [label[0] + (b[0] - a[0]) * shift, label[1] + (b[1] - a[1]) * shift];
+  return { a, b, point };
 }
 
 /** Sits in the bottom margin, so it never takes room from the panels. */
@@ -69,17 +97,29 @@ export function buildPageSvg(pageItems: PlacedPanel[], page: PageSize) {
       const along = (ring: Point[], i: number) => ring[0][i] * 0.75 + ring[1][i] * 0.25;
       const x = (along(fp.corners, 0) + along(fp.cutout, 0)) / 2 + offsetX;
       const y = (along(fp.corners, 1) + along(fp.cutout, 1)) / 2 + offsetY;
-      const [[ax, ay], [bx, by]] = fp.corners;
-      let angle = (Math.atan2(by - ay, bx - ax) * 180) / Math.PI;
-      if (angle > 90) angle -= 180;
-      if (angle <= -90) angle += 180;
-      const turn = ` transform="rotate(${angle.toFixed(1)} ${x.toFixed(3)} ${y.toFixed(3)})" dominant-baseline="central"`;
+      const turn = alongEdge(fp.corners[0], fp.corners[1], x, y);
       parts.push(text(x, y, 0.18, fp.typeName || '', turn));
-    } else {
+    } else if (!fp.film) {
       parts.push(text(cx, cy, 0.2, fp.typeName || ''));
     }
 
-    if (fp.markTop) {
+    if (fp.film) {
+      const { a, b, point } = filmMark(fp);
+      const [x, y] = [point[0] + offsetX, point[1] + offsetY];
+      parts.push(text(x, y, 0.18, 'Window', alongEdge(a, b, x, y)));
+    }
+
+    if (fp.film && fp.markTop) {
+      // Film keeps the middle clear. A zome still needs its row and which way is
+      // up, so both go by the top corner, next to the first edge's letter.
+      const [[ax, ay], [bx, by]] = fp.corners;
+      const [lx, ly] = fp.labelPositions[0].point;
+      const x = lx + (ax - bx) * 0.25 + offsetX;
+      const y = ly + (ay - by) * 0.25 + offsetY;
+      parts.push(text(x, y, 0.18, `• ${fp.typeName}`, alongEdge(fp.corners[0], fp.corners[1], x, y)));
+    }
+
+    if (fp.markTop && !fp.film) {
       const [x, y] = fp.corners[0];
       const [dx, dy] = [centroid[0] - x, centroid[1] - y];
       const step = 0.6 / Math.hypot(dx, dy);

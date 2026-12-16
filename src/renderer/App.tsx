@@ -27,6 +27,7 @@ import {
   STRUCTURES,
   UNITS,
   WALLS,
+  WINDOW_STYLES,
   YURT_SIDES,
   defaultLevels,
   levelOptions,
@@ -67,6 +68,7 @@ export default function App() {
     pageSize,
     tabs,
     cover,
+    windowStyle,
   } = settings;
 
   const change = (changes: Partial<Settings>) =>
@@ -144,22 +146,34 @@ export default function App() {
     [setWindows],
   );
 
-  const { svgs, skipped } = useMemo(() => {
+  const film = windowStyle === 'film';
+  const { plain, glazed, skipped } = useMemo(() => {
     const { width, height } = PAGE_SIZES_CM[pageSize];
-    const flattened = flattenPanels(data.panelInstances, { onePerJoint: tabs === 'joint', windows });
-    const layout = layoutPages(flattened, { pageWidth: width, pageHeight: height });
-    return {
-      svgs: layout.pages.map((p) => buildPageSvg(p.items, { pageWidthCm: width, pageHeightCm: height })),
-      skipped: layout.skipped,
-    };
-  }, [data, pageSize, tabs, windows]);
+    const flattened = flattenPanels(data.panelInstances, { onePerJoint: tabs === 'joint', windows, film });
+    // Window panels get pages of their own, so they can go on different stock.
+    const [plain, glazed] = [false, true].map((isWindow) => {
+      const panels = flattened.filter((fp) => windows.has(fp.panelId) === isWindow);
+      const layout = layoutPages(panels, { pageWidth: width, pageHeight: height });
+      return {
+        svgs: layout.pages.map((p) => buildPageSvg(p.items, { pageWidthCm: width, pageHeightCm: height })),
+        skipped: layout.skipped,
+      };
+    });
+    return { plain: plain.svgs, glazed: glazed.svgs, skipped: plain.skipped + glazed.skipped };
+  }, [data, pageSize, tabs, windows, film]);
 
   function changeSides(value: string) {
     change({ sides: value, levels: defaultLevels(value) });
   }
 
+  const firstWindowPage = (cover === 'yes' ? 1 : 0) + plain.length + 1;
+  const windowPages = glazed.length
+    ? { film, first: firstWindowPage, last: firstWindowPage + glazed.length - 1 }
+    : undefined;
+
   const pages = (() => {
-    if (cover === 'no') return svgs;
+    const panelPages = [...plain, ...glazed];
+    if (cover === 'no') return panelPages;
     const { width, height } = PAGE_SIZES_CM[pageSize];
     const name =
       structure === 'dome' ? 'Geodesic dome' : STRUCTURES.find(([value]) => value === structure)![1];
@@ -177,7 +191,7 @@ export default function App() {
     const instructions = buildInstructionsSvg(
       {
         title,
-        steps: buildSteps({ structure, onePerJoint: tabs === 'joint', windows: windows.size > 0 }),
+        steps: buildSteps({ structure, onePerJoint: tabs === 'joint', windows: windowPages }),
         panels: data.panelTypes.map((t) => ({
           name: t.name,
           detail: t.size ?? `edges ${t.edgeClasses!.join('-')}`,
@@ -187,7 +201,7 @@ export default function App() {
       },
       { pageWidthCm: width, pageHeightCm: height },
     );
-    return [instructions, ...svgs];
+    return [instructions, ...panelPages];
   })();
 
   async function saveDesign(saveAs = false) {
@@ -353,6 +367,25 @@ export default function App() {
         <SegmentedControl label="Glue tabs" value={tabs} onChange={set('tabs')} options={GLUE_TABS} />
 
         <SegmentedControl label="Instruction page" value={cover} onChange={set('cover')} options={COVERS} />
+        {windows.size > 0 && (
+          <div className="grid gap-1.5">
+            <SegmentedControl
+              label="Windows"
+              value={windowStyle}
+              onChange={set('windowStyle')}
+              options={WINDOW_STYLES}
+            />
+            {windowPages && (
+              <p className="text-xs text-muted-foreground">
+                Window panels are on{' '}
+                {windowPages.first === windowPages.last
+                  ? `page ${windowPages.first}`
+                  : `pages ${windowPages.first}–${windowPages.last}`}
+                .
+              </p>
+            )}
+          </div>
+        )}
 
         <div className="grid gap-2">
           <Button onClick={exportPdf}>Export PDF</Button>

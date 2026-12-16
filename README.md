@@ -87,7 +87,7 @@ Changes to the interface (`src/renderer/`) appear in the open window as you save
 | Paper size | Letter or A4 |
 | Glue tabs | Every edge (default) or one per joint (saves paper) |
 
-In the 3D preview, click a panel to show it as a window, and again to undo, or use **All windows** and **Clear windows**. On the printed pages, a window has a second outline marked **Window**: cut that middle out to leave a quarter-inch frame (narrower on very small panels). Leave it open, or glue tracing paper or clear plastic behind it.
+In the 3D preview, click a panel to show it as a window, and again to undo, or use **All windows** and **Clear windows**. On the printed pages, a window has a second outline marked **Window**: cut that middle out to leave a quarter-inch frame (narrower on very small panels). Leave it open, or glue tracing paper or clear plastic behind it. Window panels print on their own pages at the end. Set **Windows** to **Clear film** to print them whole, without the cut-out, on film made for your type of printer. "Window" is printed small in a glue tab, so the sheets are easy to tell apart without marking the glass.
 
 **Save** (Cmd+S, or Ctrl+S) keeps your settings and windows in a `.dome` file, and **Open** (Cmd+O) brings them back. Add Shift to save a copy under another name. The app asks before discarding unsaved changes.
 
