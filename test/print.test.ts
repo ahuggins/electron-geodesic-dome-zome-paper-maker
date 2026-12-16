@@ -4,6 +4,7 @@ import { generateDome } from '../src/renderer/geometry/dome.ts';
 import { distance } from '../src/renderer/geometry/vec3.ts';
 import { flattenPanels } from '../src/renderer/flatten/flattenTriangle.ts';
 import { layoutPages } from '../src/renderer/layout/pageLayout.ts';
+import { toCm } from '../src/renderer/units.ts';
 import { samples } from './helpers.ts';
 
 test('flattened edges are the same length as the 3D edges', () => {
@@ -28,7 +29,7 @@ test('one tab per joint gives every shared edge exactly one tab', () => {
 });
 
 test('the default dome does not start using more paper', () => {
-  const d = generateDome({ frequency: 3, radius: 15, fraction: 0.625 });
+  const d = generateDome({ frequency: 3, radius: toCm(11, 'in') / 2, fraction: 0.625 });
   const count = (onePerJoint: boolean) =>
     layoutPages(flattenPanels(d.panelInstances, { onePerJoint }), { pageWidth: 21.59, pageHeight: 27.94 })
       .pages.length;

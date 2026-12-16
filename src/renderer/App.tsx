@@ -82,9 +82,9 @@ export default function App() {
   const [yurtSides, setYurtSides] = useState('12');
   const [wall, setWall] = useState('0.25');
   const [pitch, setPitch] = useState('30');
-  const [diameter, setDiameter] = useState(30);
-  const [diameterText, setDiameterText] = useState('30');
-  const [unit, setUnit] = useState<Unit>('cm');
+  const [diameter, setDiameter] = useState(11);
+  const [diameterText, setDiameterText] = useState('11');
+  const [unit, setUnit] = useState<Unit>('in');
   const [pageSize, setPageSize] = useState<PaperSize>('Letter');
   const [status, setStatus] = useState('');
   const [tabs, setTabs] = useState<Tabs>('all');
