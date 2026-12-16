@@ -1,32 +1,59 @@
 {
   "name": "domes",
   "version": "1.0.0",
-  "description": "",
+  "description": "Design and print paper geodesic domes and zomes",
   "main": "src/main.js",
   "scripts": {
     "build": "vite build",
-    "start": "vite build && electron ."
+    "start": "vite build && electron .",
+    "package": "vite build && electron-builder --publish never"
   },
   "devDependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-react": "^6.3.1",
-    "electron": "^33.0.0",
-    "tailwindcss": "^4.3.5",
-    "vite": "^8.4.4"
-  },
-  "allowScripts": {
-    "electron@33.4.11": true
-  },
-  "dependencies": {
-    "@fontsource-variable/geist": "^5.3.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
+    "electron": "^33.0.0",
+    "electron-builder": "^26.18.0",
     "lucide-react": "^1.92.0",
     "radix-ui": "^1.8.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "shadcn": "^4.24.1",
+    "tailwindcss": "^4.3.5",
     "three": "^0.187.0",
-    "tw-animate-css": "^1.5.0"
+    "tw-animate-css": "^1.5.0",
+    "vite": "^8.4.4"
+  },
+  "allowScripts": {
+    "electron@33.4.11": true
+  },
+  "author": "ahuggins",
+  "build": {
+    "appId": "com.github.ahuggins.domes",
+    "productName": "Paper Dome Designer",
+    "artifactName": "Paper-Dome-Designer-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "src/main.js",
+      "src/preload.js"
+    ],
+    "mac": {
+      "target": "zip",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "category": "public.app-category.graphics-design"
+    },
+    "win": {
+      "target": "zip"
+    },
+    "linux": {
+      "target": "zip",
+      "category": "Graphics"
+    }
   }
 }

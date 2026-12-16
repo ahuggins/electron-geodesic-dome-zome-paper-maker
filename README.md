@@ -8,7 +8,23 @@ Pick a shape and size, check it in the 3D preview, then print or export a PDF of
 
 ![Print layout showing triangle panels with fold lines, tabs and edge labels](img/paper.png)
 
-## Getting started
+## Download
+
+Get the zip for your computer from the [latest release](https://github.com/ahuggins/electron-geodesic-dome-zome-paper-maker/releases/latest), unzip it and run the app.
+
+| Computer | File |
+| --- | --- |
+| Mac, Apple silicon | `Paper-Dome-Designer-mac-arm64.zip` |
+| Mac, Intel | `Paper-Dome-Designer-mac-x64.zip` |
+| Windows | `Paper-Dome-Designer-win-x64.zip` |
+| Linux | `Paper-Dome-Designer-linux-x64.zip` |
+
+The builds are not signed by a registered developer, so your system will warn you the first time:
+
+- **Mac:** open the app, dismiss the warning, then go to System Settings > Privacy & Security and choose **Open Anyway**.
+- **Windows:** on the SmartScreen prompt, choose **More info**, then **Run anyway**.
+
+## Running from source
 
 Requires Node.js and npm. Developed on macOS.
 
@@ -61,6 +77,10 @@ Only cuts with a level or nearly level base are offered. The fraction names are 
 5. For zomes, panels are labelled by row, with Row 1 at the apex. Point the corner with the dot upwards.
 
 A warning appears if any panels are too big for the paper. Use a smaller diameter.
+
+## Releases
+
+Every push to `main` builds all platforms with GitHub Actions and publishes a new release. Changes to Markdown files and `img/` are skipped. To build a package for your own computer, run `npm run package`; the zip lands in `release/`.
 
 ## Project layout
 
