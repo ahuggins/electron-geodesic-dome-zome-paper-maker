@@ -5,7 +5,10 @@ import { cross, dot, normalize, sub } from '../geometry/vec3.js';
  * since the panel is already planar) and builds a trapezoidal glue tab on
  * every edge, plus fold lines and edge-class label positions.
  */
-export function flattenPanel(panel, { tabHeight = 0.8, tabInset = 0.5, tabEdges = panel.vertices3d.map(() => true) } = {}) {
+export function flattenPanel(
+  panel,
+  { tabHeight = 0.8, tabInset = 0.5, tabEdges = panel.vertices3d.map(() => true) } = {},
+) {
   // Project onto the panel's own plane, with the first edge along x.
   const [origin, second, third] = panel.vertices3d;
   const u = normalize(sub(second, origin));
@@ -36,14 +39,8 @@ export function flattenPanel(panel, { tabHeight = 0.8, tabInset = 0.5, tabEdges 
     }
 
     const inset = Math.min(tabInset, len / 2 - 0.05);
-    const topStart = [
-      start[0] + nx * tabHeight + ux * inset,
-      start[1] + ny * tabHeight + uy * inset,
-    ];
-    const topEnd = [
-      end[0] + nx * tabHeight - ux * inset,
-      end[1] + ny * tabHeight - uy * inset,
-    ];
+    const topStart = [start[0] + nx * tabHeight + ux * inset, start[1] + ny * tabHeight + uy * inset];
+    const topEnd = [end[0] + nx * tabHeight - ux * inset, end[1] + ny * tabHeight - uy * inset];
 
     outline.push(start);
     if (tabEdges[e]) outline.push(topStart, topEnd);

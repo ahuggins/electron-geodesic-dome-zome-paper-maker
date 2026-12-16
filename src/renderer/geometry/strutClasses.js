@@ -22,9 +22,7 @@ export function computeStrutClasses(vertices, faces) {
   const edges = Array.from(edgeMap.values());
   const lengthKey = (len) => Math.round(len * 1000);
 
-  const uniqueLengths = Array.from(new Set(edges.map((e) => lengthKey(e.length)))).sort(
-    (a, b) => a - b
-  );
+  const uniqueLengths = Array.from(new Set(edges.map((e) => lengthKey(e.length)))).sort((a, b) => a - b);
   const classLabelFor = new Map();
   uniqueLengths.forEach((lk, idx) => classLabelFor.set(lk, String.fromCharCode(65 + idx)));
 

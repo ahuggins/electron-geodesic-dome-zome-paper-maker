@@ -17,17 +17,34 @@ import { PAGE_SIZES_CM, toCm } from '@/units.js';
 import { useSystemTheme } from '@/useSystemTheme.js';
 
 const FREQUENCIES = Object.keys(FRACTIONS).map((v) => [v, `${v}V`]);
-const TABS = [['all', 'Every edge'], ['joint', 'One per joint']];
-const STRUCTURES = [['dome', 'Geodesic dome'], ['zome', 'Zome']];
-const SIDES = [['8', '8'], ['10', '10'], ['12', '12']];
-const SLOPES = [['45', 'Steep (45°)'], ['54.7', 'Classic (55°)'], ['63.4', 'Shallow (63°)']];
+const TABS = [
+  ['all', 'Every edge'],
+  ['joint', 'One per joint'],
+];
+const STRUCTURES = [
+  ['dome', 'Geodesic dome'],
+  ['zome', 'Zome'],
+];
+const SIDES = [
+  ['8', '8'],
+  ['10', '10'],
+  ['12', '12'],
+];
+const SLOPES = [
+  ['45', 'Steep (45°)'],
+  ['54.7', 'Classic (55°)'],
+  ['63.4', 'Shallow (63°)'],
+];
 const defaultLevels = (sides) => String(Number(sides) / 2 + 1);
 const levelOptions = (sides) =>
   Array.from({ length: Number(sides) - 1 }, (_, i) => {
     const levels = i + 2;
     return [String(levels), levels === Number(sides) ? 'Closed (full)' : `${levels} levels`];
   });
-const UNITS = [['cm', 'cm'], ['in', 'inches']];
+const UNITS = [
+  ['cm', 'cm'],
+  ['in', 'inches'],
+];
 const PAGE_SIZES = Object.keys(PAGE_SIZES_CM).map((name) => [name, name]);
 
 export default function App() {
@@ -52,7 +69,7 @@ export default function App() {
       structure === 'zome'
         ? generateZome({ sides: Number(sides), slope: Number(slope), levels: Number(levels), radius })
         : generateDome({ frequency: Number(frequency), radius, fraction: Number(fraction) }),
-    [structure, sides, slope, levels, frequency, radius, fraction]
+    [structure, sides, slope, levels, frequency, radius, fraction],
   );
 
   const { svgs, skipped } = useMemo(() => {
@@ -94,8 +111,18 @@ export default function App() {
         <OptionSelect label="Structure" value={structure} onChange={setStructure} options={STRUCTURES} />
         {structure === 'dome' ? (
           <>
-            <OptionSelect label="Frequency" value={frequency} onChange={changeFrequency} options={FREQUENCIES} />
-            <OptionSelect label="Dome fraction" value={fraction} onChange={setFraction} options={FRACTIONS[frequency]} />
+            <OptionSelect
+              label="Frequency"
+              value={frequency}
+              onChange={changeFrequency}
+              options={FREQUENCIES}
+            />
+            <OptionSelect
+              label="Dome fraction"
+              value={fraction}
+              onChange={setFraction}
+              options={FRACTIONS[frequency]}
+            />
           </>
         ) : (
           <>

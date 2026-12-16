@@ -15,7 +15,7 @@ const crosses = (a, b, c, d) => side(a, b, c) * side(a, b, d) < 0 && side(c, d, 
 const inside = (p, shape) =>
   shape.reduce((odd, a, i) => {
     const b = shape[(i + 1) % shape.length];
-    const hit = (a[1] > p[1]) !== (b[1] > p[1]) && p[0] < a[0] + ((p[1] - a[1]) / (b[1] - a[1])) * (b[0] - a[0]);
+    const hit = a[1] > p[1] !== b[1] > p[1] && p[0] < a[0] + ((p[1] - a[1]) / (b[1] - a[1])) * (b[0] - a[0]);
     return hit ? !odd : odd;
   }, false);
 const overlaps = (p, q) =>
@@ -71,7 +71,8 @@ for (const [paper, { width, height }] of Object.entries(PAGE_SIZES_CM)) {
 test('the default dome does not start using more paper', () => {
   const d = generateDome({ frequency: 3, radius: 15, fraction: 0.625 });
   const count = (onePerJoint) =>
-    layoutPages(flattenPanels(d.panelInstances, { onePerJoint }), { pageWidth: 21.59, pageHeight: 27.94 }).pages.length;
+    layoutPages(flattenPanels(d.panelInstances, { onePerJoint }), { pageWidth: 21.59, pageHeight: 27.94 })
+      .pages.length;
   assert.ok(count(false) <= 10);
   assert.ok(count(true) <= 7);
 });

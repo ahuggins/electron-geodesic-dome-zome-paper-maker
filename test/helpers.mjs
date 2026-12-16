@@ -7,7 +7,7 @@ export const domes = Object.entries(FRACTIONS).flatMap(([frequency, options]) =>
     name: `${frequency}V dome, fraction ${fraction}`,
     closed: fraction === '1',
     data: generateDome({ frequency: Number(frequency), radius: 15, fraction: Number(fraction) }),
-  }))
+  })),
 );
 
 export const zomes = [8, 10, 12].flatMap((sides) =>
@@ -17,8 +17,8 @@ export const zomes = [8, 10, 12].flatMap((sides) =>
       sides,
       closed: i + 2 === sides,
       data: generateZome({ sides, slope, levels: i + 2, radius: 15 }),
-    }))
-  )
+    })),
+  ),
 );
 
 // Vertices on edges that belong to only one face, i.e. the open base.

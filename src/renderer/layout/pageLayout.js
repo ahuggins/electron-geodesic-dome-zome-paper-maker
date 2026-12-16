@@ -153,18 +153,25 @@ export function layoutPages(flattenedPanels, { pageWidth, pageHeight, margin = 0
     shape.rows.forEach(([start, end], r) => {
       for (let row = y + r - pad; row <= y + r + pad; row++) {
         if (row < 0 || row >= height) continue;
-        page.used.fill(1, row * width + Math.max(0, x + start - pad), row * width + Math.min(width, x + end + pad + 1));
+        page.used.fill(
+          1,
+          row * width + Math.max(0, x + start - pad),
+          row * width + Math.min(width, x + end + pad + 1),
+        );
       }
     });
   }
 
   const cache = new Map();
   for (const fp of sorted) {
-    const shapeKey = fp.outline.flat().map((n) => n.toFixed(3)).join();
+    const shapeKey = fp.outline
+      .flat()
+      .map((n) => n.toFixed(3))
+      .join();
     if (!cache.has(shapeKey)) {
       cache.set(
         shapeKey,
-        orientations(fp).filter((s) => s.cols <= width && s.rows.length <= height)
+        orientations(fp).filter((s) => s.cols <= width && s.rows.length <= height),
       );
     }
     const shapes = cache.get(shapeKey);

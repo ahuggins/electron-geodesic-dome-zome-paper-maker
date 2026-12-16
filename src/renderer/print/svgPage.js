@@ -10,7 +10,7 @@ function pointsToPath(points) {
 export function buildPageSvg(pageItems, { pageWidthCm, pageHeightCm }) {
   const parts = [];
   parts.push(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${pageWidthCm}cm" height="${pageHeightCm}cm" viewBox="0 0 ${pageWidthCm} ${pageHeightCm}">`
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${pageWidthCm}cm" height="${pageHeightCm}cm" viewBox="0 0 ${pageWidthCm} ${pageHeightCm}">`,
   );
   parts.push(`<rect x="0" y="0" width="${pageWidthCm}" height="${pageHeightCm}" fill="white" />`);
 
@@ -22,7 +22,7 @@ export function buildPageSvg(pageItems, { pageWidthCm, pageHeightCm }) {
       const pa = [a[0] + offsetX, a[1] + offsetY];
       const pb = [b[0] + offsetX, b[1] + offsetY];
       parts.push(
-        `<line x1="${pa[0].toFixed(3)}" y1="${pa[1].toFixed(3)}" x2="${pb[0].toFixed(3)}" y2="${pb[1].toFixed(3)}" stroke="black" stroke-width="0.015" stroke-dasharray="0.12,0.1" />`
+        `<line x1="${pa[0].toFixed(3)}" y1="${pa[1].toFixed(3)}" x2="${pb[0].toFixed(3)}" y2="${pb[1].toFixed(3)}" stroke="black" stroke-width="0.015" stroke-dasharray="0.12,0.1" />`,
       );
     }
 
@@ -30,13 +30,16 @@ export function buildPageSvg(pageItems, { pageWidthCm, pageHeightCm }) {
       const x = point[0] + offsetX;
       const y = point[1] + offsetY;
       parts.push(
-        `<text x="${x.toFixed(3)}" y="${y.toFixed(3)}" font-size="0.28" text-anchor="middle" fill="black">${label}</text>`
+        `<text x="${x.toFixed(3)}" y="${y.toFixed(3)}" font-size="0.28" text-anchor="middle" fill="black">${label}</text>`,
       );
     }
 
-    const centroid = fp.corners.reduce((acc, p) => [acc[0] + p[0] / fp.corners.length, acc[1] + p[1] / fp.corners.length], [0, 0]);
+    const centroid = fp.corners.reduce(
+      (acc, p) => [acc[0] + p[0] / fp.corners.length, acc[1] + p[1] / fp.corners.length],
+      [0, 0],
+    );
     parts.push(
-      `<text x="${(centroid[0] + offsetX).toFixed(3)}" y="${(centroid[1] + offsetY).toFixed(3)}" font-size="0.2" text-anchor="middle" fill="#777">${fp.typeName || ''}</text>`
+      `<text x="${(centroid[0] + offsetX).toFixed(3)}" y="${(centroid[1] + offsetY).toFixed(3)}" font-size="0.2" text-anchor="middle" fill="#777">${fp.typeName || ''}</text>`,
     );
 
     if (fp.markTop) {
@@ -44,7 +47,7 @@ export function buildPageSvg(pageItems, { pageWidthCm, pageHeightCm }) {
       const [dx, dy] = [centroid[0] - x, centroid[1] - y];
       const step = 0.6 / Math.hypot(dx, dy);
       parts.push(
-        `<circle cx="${(x + dx * step + offsetX).toFixed(3)}" cy="${(y + dy * step + offsetY).toFixed(3)}" r="0.09" fill="black" />`
+        `<circle cx="${(x + dx * step + offsetX).toFixed(3)}" cy="${(y + dy * step + offsetY).toFixed(3)}" r="0.09" fill="black" />`,
       );
     }
   }

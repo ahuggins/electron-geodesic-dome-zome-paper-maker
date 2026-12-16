@@ -75,8 +75,8 @@ export class DomeScene {
     // Fan each face into triangles.
     const positions = new Float32Array(
       data.faces.flatMap((face) =>
-        face.slice(2).flatMap((v, i) => [face[0], face[i + 1], v].flatMap((k) => data.vertices[k]))
-      )
+        face.slice(2).flatMap((v, i) => [face[0], face[i + 1], v].flatMap((k) => data.vertices[k])),
+      ),
     );
 
     const geometry = new THREE.BufferGeometry();
@@ -85,7 +85,7 @@ export class DomeScene {
 
     const mesh = new THREE.Mesh(
       geometry,
-      new THREE.MeshStandardMaterial({ color: 0xd9c99a, side: THREE.DoubleSide, flatShading: true })
+      new THREE.MeshStandardMaterial({ color: 0xd9c99a, side: THREE.DoubleSide, flatShading: true }),
     );
     this.group.add(mesh);
 

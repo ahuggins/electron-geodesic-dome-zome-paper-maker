@@ -7,7 +7,10 @@ import { baseVertices, domes, zomes } from './helpers.mjs';
 test('3V 5/8 dome matches the published strut and panel counts', () => {
   const d = generateDome({ frequency: 3, radius: 1, fraction: 0.625 });
   assert.equal(d.faces.length, 105);
-  assert.deepEqual(d.strutClasses.map((s) => s.count), [30, 55, 80]);
+  assert.deepEqual(
+    d.strutClasses.map((s) => s.count),
+    [30, 55, 80],
+  );
   [0.3486, 0.4035, 0.4124].forEach((length, i) => {
     assert.ok(Math.abs(d.strutClasses[i].length - length) < 0.001);
   });

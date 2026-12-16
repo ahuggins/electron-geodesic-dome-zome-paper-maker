@@ -108,13 +108,15 @@ Only cuts with a level or nearly level base are offered. The fraction names are 
 
 A warning appears if any panels are too big for the paper. Use a smaller diameter.
 
-## Tests
+## Tests and code style
 
 ```sh
-npm test
+npm test          # run the tests
+npm run lint      # check for mistakes (ESLint)
+npm run format    # reformat the code (Prettier)
 ```
 
-The tests cover the dome and zome geometry, flattening and page layout. GitHub Actions runs them before each build.
+The tests cover the dome and zome geometry, flattening and page layout. GitHub Actions runs the tests, lint and a format check before publishing a build.
 
 ## Releases
 
@@ -137,3 +139,7 @@ src/
 ```
 
 Built with Electron, React, Vite, Tailwind CSS, shadcn/ui and three.js.
+
+## License
+
+[MIT](LICENSE) © 2026 Andy Huggins
