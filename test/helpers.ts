@@ -27,7 +27,7 @@ export const zomes = [8, 10, 12].flatMap((sides) =>
 export const hexDomes = Object.entries(HEX_FRACTIONS).flatMap(([frequency, options]) =>
   options.map(([cut, label]) => ({
     name: `${frequency}V hex dome, ${label}`,
-    closed: label === 'Full sphere',
+    closed: label === 'Full',
     data: generateHexDome({ frequency: Number(frequency), radius: 15, cut: Number(cut) }),
   })),
 );

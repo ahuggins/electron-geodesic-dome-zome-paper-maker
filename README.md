@@ -114,7 +114,7 @@ Only cuts with a level or nearly level base are offered. The fraction names are 
 **Zome** (polar zonohedron, diamond panels):
 
 - **Sides:** 8, 10 or 12
-- **Slope:** 45°, 55° or 63° from vertical
+- **Slope:** 45° (steep), 55° (classic) or 63° (shallow) from vertical
 - **Height:** number of levels from the apex, up to a closed shape. Open zomes end in a row of half-diamonds so they sit level.
 
 ## Printing and building

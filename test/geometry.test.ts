@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateDome } from '../src/renderer/geometry/dome.ts';
+import { FRACTIONS, pickFraction } from '../src/renderer/geometry/presets.ts';
 import { cross, dot, sub } from '../src/renderer/geometry/vec3.ts';
 import { baseVertices, domes, hexDomes, yurts, zomes } from './helpers.ts';
 
@@ -72,8 +73,14 @@ test('hex dome and yurt panels are flat and face outward', () => {
 });
 
 test('a full 3V hex dome has 12 pentagons and 80 hexagons', () => {
-  const full = hexDomes.find((d) => d.name === '3V hex dome, Full sphere')!;
+  const full = hexDomes.find((d) => d.name === '3V hex dome, Full')!;
   const sides = full.data.faces.map((face) => face.length);
   assert.equal(sides.filter((n) => n === 5).length, 12);
   assert.equal(sides.filter((n) => n === 6).length, 80);
+});
+
+test('a frequency without the chosen fraction offers the closest one', () => {
+  assert.equal(pickFraction(FRACTIONS[3], '5/8')[1], '5/8');
+  assert.equal(pickFraction(FRACTIONS[2], '5/8')[1], '1/2');
+  assert.equal(pickFraction(FRACTIONS[2], 'Full')[1], 'Full');
 });
