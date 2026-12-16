@@ -1,4 +1,5 @@
 dist/
+dist-electron/
 release/
 package-lock.json
 src/renderer/components/ui/

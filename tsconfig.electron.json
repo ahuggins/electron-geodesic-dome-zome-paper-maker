@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM"],
+    "module": "nodenext",
+    "rootDir": "src",
+    "outDir": "dist-electron",
+    "strict": true,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "files": ["src/main.ts", "src/preload.ts", "src/bridge.d.ts"]
+}

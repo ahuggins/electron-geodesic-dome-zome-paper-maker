@@ -61,7 +61,7 @@ sudo chmod 4755 chrome-sandbox
 
 ## Running from source
 
-Requires Node.js 22.12 or newer and npm. Developed on macOS.
+Requires Node.js 22.18 or newer and npm. Developed on macOS.
 
 ```sh
 npm install
@@ -113,10 +113,11 @@ A warning appears if any panels are too big for the paper. Use a smaller diamete
 ```sh
 npm test          # run the tests
 npm run lint      # check for mistakes (ESLint)
+npm run typecheck # check types (TypeScript)
 npm run format    # reformat the code (Prettier)
 ```
 
-The tests cover the dome and zome geometry, flattening and page layout. GitHub Actions runs the tests, lint and a format check before publishing a build.
+The tests cover the dome and zome geometry, flattening and page layout. GitHub Actions runs the tests, lint, type and format checks before publishing a build.
 
 ## Releases
 
@@ -126,10 +127,10 @@ Every push to `main` builds all platforms with GitHub Actions and publishes a ne
 
 ```
 src/
-  main.js          Electron main process (window, print, PDF export, theme)
-  preload.js       Bridge between the app window and the main process
+  main.ts          Electron main process (window, print, PDF export, theme)
+  preload.ts       Bridge between the app window and the main process
   renderer/
-    App.jsx        Interface
+    App.tsx        Interface
     components/    React components, including shadcn/ui
     geometry/      Dome and zome generators
     flatten/       Turns 3D faces into flat panels with tabs
