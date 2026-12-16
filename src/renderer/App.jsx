@@ -9,23 +9,15 @@ import { OptionSelect } from '@/components/OptionSelect';
 import { SummaryTable } from '@/components/SummaryTable';
 import { generateDome } from '@/geometry/dome.js';
 import { generateZome } from '@/geometry/zome.js';
+import { FRACTIONS } from '@/geometry/presets.js';
 import { flattenPanels } from '@/flatten/flattenTriangle.js';
 import { layoutPages } from '@/layout/pageLayout.js';
 import { buildPageSvg } from '@/print/svgPage.js';
 import { PAGE_SIZES_CM, toCm } from '@/units.js';
-import { useTheme } from '@/useTheme.js';
+import { useSystemTheme } from '@/useSystemTheme.js';
 
-// Only cuts that leave a level (or nearly level) base. Values are the height
-// targets passed to truncateDome, which can differ from the conventional name.
-const FRACTIONS = {
-  1: [['1', 'Full sphere'], ['0.625', '5/8'], ['0.375', '3/8']],
-  2: [['1', 'Full sphere'], ['0.5', '1/2 (hemisphere)']],
-  3: [['1', 'Full sphere'], ['0.625', '5/8'], ['0.414', '3/8']],
-  4: [['1', 'Full sphere'], ['0.5', '1/2 (hemisphere)'], ['0.375', '3/8']],
-};
 const FREQUENCIES = Object.keys(FRACTIONS).map((v) => [v, `${v}V`]);
-const THEMES = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']];
-const TABS = [['joint', 'One per joint'], ['all', 'Every edge']];
+const TABS = [['all', 'Every edge'], ['joint', 'One per joint']];
 const STRUCTURES = [['dome', 'Geodesic dome'], ['zome', 'Zome']];
 const SIDES = [['8', '8'], ['10', '10'], ['12', '12']];
 const SLOPES = [['45', 'Steep (45°)'], ['54.7', 'Classic (55°)'], ['63.4', 'Shallow (63°)']];
@@ -50,8 +42,8 @@ export default function App() {
   const [unit, setUnit] = useState('cm');
   const [pageSize, setPageSize] = useState('Letter');
   const [status, setStatus] = useState('');
-  const [tabs, setTabs] = useState('joint');
-  const [theme, setTheme] = useTheme();
+  const [tabs, setTabs] = useState('all');
+  useSystemTheme();
 
   const radius = toCm(diameter, unit) / 2;
 
@@ -127,7 +119,6 @@ export default function App() {
         <OptionSelect label="Unit" value={unit} onChange={setUnit} options={UNITS} />
         <OptionSelect label="Paper size" value={pageSize} onChange={setPageSize} options={PAGE_SIZES} />
         <OptionSelect label="Glue tabs" value={tabs} onChange={setTabs} options={TABS} />
-        <OptionSelect label="Appearance" value={theme} onChange={setTheme} options={THEMES} />
 
         <div className="grid gap-2">
           <Button onClick={exportPdf}>Export PDF</Button>

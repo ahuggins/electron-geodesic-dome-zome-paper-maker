@@ -15,7 +15,7 @@ function createWindow() {
   win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
 
   if (!app.isPackaged) {
-    win.webContents.on('console-message', (_event, _level, message) => {
+    win.webContents.on('console-message', ({ message }) => {
       console.log('[renderer]', message);
     });
   }
@@ -24,6 +24,11 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  // Packaged apps get their icon from the bundle; `npm start` needs it set here.
+  if (!app.isPackaged && process.platform === 'darwin') {
+    app.dock.setIcon(path.join(__dirname, '..', 'build', 'icon.png'));
+  }
+
   createWindow();
 
   app.on('activate', () => {
@@ -33,11 +38,6 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
-});
-
-// Drives both the native window chrome and the page's prefers-color-scheme.
-ipcMain.handle('set-theme', (_event, theme) => {
-  if (['system', 'light', 'dark'].includes(theme)) nativeTheme.themeSource = theme;
 });
 
 ipcMain.handle('print', async (event) => {

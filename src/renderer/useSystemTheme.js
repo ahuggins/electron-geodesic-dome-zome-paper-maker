@@ -1,13 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 
-export function useTheme() {
-  const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'system');
-
-  useEffect(() => {
-    localStorage.setItem('theme', theme);
-    window.domeApp.setTheme(theme);
-  }, [theme]);
-
+export function useSystemTheme() {
   useEffect(() => {
     const query = window.matchMedia('(prefers-color-scheme: dark)');
     const apply = () => document.documentElement.classList.toggle('dark', query.matches);
@@ -15,6 +8,4 @@ export function useTheme() {
     query.addEventListener('change', apply);
     return () => query.removeEventListener('change', apply);
   }, []);
-
-  return [theme, setTheme];
 }

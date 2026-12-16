@@ -10,23 +10,58 @@ Pick a shape and size, check it in the 3D preview, then print or export a PDF of
 
 ## Download
 
-Get the zip for your computer from the [latest release](https://github.com/ahuggins/electron-geodesic-dome-zome-paper-maker/releases/latest), unzip it and run the app.
+Get the zip for your computer from the [latest release](https://github.com/ahuggins/electron-geodesic-dome-zome-paper-maker/releases/latest), then follow the steps for your system below.
 
 | Computer | File |
 | --- | --- |
-| Mac, Apple silicon | `Paper-Dome-Designer-mac-arm64.zip` |
+| Mac, Apple silicon (M1 or newer) | `Paper-Dome-Designer-mac-arm64.zip` |
 | Mac, Intel | `Paper-Dome-Designer-mac-x64.zip` |
 | Windows | `Paper-Dome-Designer-win-x64.zip` |
 | Linux | `Paper-Dome-Designer-linux-x64.zip` |
 
-The builds are not signed by a registered developer, so your system will warn you the first time:
+The builds are not signed by a registered developer, so Mac and Windows warn you the first time you open the app.
 
-- **Mac:** open the app, dismiss the warning, then go to System Settings > Privacy & Security and choose **Open Anyway**.
-- **Windows:** on the SmartScreen prompt, choose **More info**, then **Run anyway**.
+### Mac
+
+Needs macOS 13 (Ventura) or newer. Not sure which Mac you have? Open the Apple menu > About This Mac. "Chip: Apple" means Apple silicon; "Processor: Intel" means Intel.
+
+1. Double-click the zip to unzip it, then drag **Paper Dome Designer** into your Applications folder.
+2. Open the app. When macOS blocks it, click **Done** (not **Move to Trash**).
+3. Go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway** next to the message about Paper Dome Designer.
+4. Confirm. You only need to do this once for each version you download.
+
+If **Open Anyway** doesn't appear, or macOS says the app is damaged, run this in Terminal and open the app again:
+
+```sh
+xattr -dr com.apple.quarantine "/Applications/Paper Dome Designer.app"
+```
+
+### Windows
+
+1. Right-click the zip, choose **Extract All**, and pick where to keep the app.
+2. Open the extracted folder and run **Paper Dome Designer.exe**.
+3. If **Windows protected your PC** appears, click **More info**, then **Run anyway**.
+
+Keep the whole folder together; the `.exe` needs the files next to it.
+
+### Linux
+
+```sh
+unzip Paper-Dome-Designer-linux-x64.zip -d paper-dome-designer
+cd paper-dome-designer
+./domes
+```
+
+If it stops with an error about the SUID sandbox (common on Ubuntu 23.10 and newer), run this once inside the folder, then start the app again:
+
+```sh
+sudo chown root:root chrome-sandbox
+sudo chmod 4755 chrome-sandbox
+```
 
 ## Running from source
 
-Requires Node.js and npm. Developed on macOS.
+Requires Node.js 22.12 or newer and npm. Developed on macOS.
 
 ```sh
 npm install
@@ -35,12 +70,6 @@ npm start
 
 `npm start` builds the interface and opens the app. There is no hot reload, so restart it after changing code.
 
-If npm reports that Electron's install script was not run, approve it:
-
-```sh
-npm install-scripts approve electron
-```
-
 ## Options
 
 | Setting | Choices |
@@ -48,8 +77,9 @@ npm install-scripts approve electron
 | Structure | Geodesic dome or zome |
 | Diameter | Widest width of the finished model, in cm or inches |
 | Paper size | Letter or A4 |
-| Glue tabs | One per joint (saves paper) or every edge |
-| Appearance | System, light or dark. Printed pages are always white |
+| Glue tabs | Every edge (default) or one per joint (saves paper) |
+
+The app follows your system's light or dark mode. Printed pages are always white.
 
 **Geodesic dome** (subdivided icosahedron, triangle panels):
 
@@ -77,6 +107,14 @@ Only cuts with a level or nearly level base are offered. The fraction names are 
 5. For zomes, panels are labelled by row, with Row 1 at the apex. Point the corner with the dot upwards.
 
 A warning appears if any panels are too big for the paper. Use a smaller diameter.
+
+## Tests
+
+```sh
+npm test
+```
+
+The tests cover the dome and zome geometry, flattening and page layout. GitHub Actions runs them before each build.
 
 ## Releases
 
