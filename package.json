@@ -1,6 +1,5 @@
 {
   "name": "domes",
-  "version": "1.0.0",
   "description": "Design and print paper geodesic domes and zomes",
   "main": "dist-electron/main.js",
   "scripts": {
