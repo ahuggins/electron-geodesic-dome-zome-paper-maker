@@ -1,4 +1,5 @@
 import { AUTHOR, REPO_URL } from './credit.ts';
+import { drawModel, type Model } from './picture.ts';
 import type { FlatPanel, PlacedPanel, Point } from '../types.ts';
 
 interface PageSize {
@@ -140,6 +141,7 @@ export function buildPageSvg(pageItems: PlacedPanel[], page: PageSize) {
 export interface Instructions {
   /** For example "Geodesic dome, 3V 5/8, 11 in across". */
   title: string;
+  model: Model;
   steps: string[];
   panels: { name: string; detail: string; count: number }[];
   /** A line of known length, to check the printer didn't rescale the page. */
@@ -158,41 +160,59 @@ function wrap(text: string, length = 72) {
   }, []);
 }
 
-/** The cover sheet: how to build the model, and what it is made of. */
-export function buildInstructionsSvg({ title, steps, panels, check }: Instructions, page: PageSize) {
-  const parts = openPage(page);
+/** The cover sheet: what the model looks like, how to build it and what it is made of. */
+export function buildInstructionsSvg({ title, model, steps, panels, check }: Instructions, page: PageSize) {
   const left = 2;
-  let y = 2.2;
-  const line = (content: string, size = 0.38, x = left, gap = size * 1.6) => {
+
+  /** Everything under the picture, laid out from height `y`. */
+  function body(y: number) {
+    const parts: string[] = [];
+    const line = (content: string, size = 0.38, x = left, gap = size * 1.6) => {
+      parts.push(
+        `<text x="${x}" y="${y.toFixed(3)}" font-size="${size}" fill="black">${escape(content)}</text>`,
+      );
+      y += gap;
+    };
+
+    line('Check the size first', 0.5);
+    line(`This line should measure exactly ${check.label}. If not, print again at 100%.`);
+    const end = left + check.cm;
     parts.push(
-      `<text x="${x}" y="${y.toFixed(3)}" font-size="${size}" fill="black">${escape(content)}</text>`,
+      `<path d="M ${left} ${y} H ${end} M ${left} ${y - 0.2} v 0.4 M ${end} ${y - 0.2} v 0.4" fill="none" stroke="black" stroke-width="0.03" />`,
     );
-    y += gap;
+    y += 1.2;
+
+    line('Steps', 0.5);
+    steps.forEach((step, i) => {
+      wrap(step).forEach((text, row) =>
+        line(row === 0 ? `${i + 1}. ${text}` : text, 0.38, row === 0 ? left : left + 0.6),
+      );
+      y += 0.15;
+    });
+    y += 0.5;
+
+    line('Panels', 0.5);
+    for (const { name, detail, count } of panels) line(`${count} × ${name}: ${detail}`);
+    return { parts, end: y };
+  }
+
+  // The picture takes whatever height the text leaves, within reason.
+  const pictureTop = 3.9;
+  const room = page.pageHeightCm - pictureTop - 0.9 - body(0).end - 1;
+  const picture = {
+    x: left,
+    y: pictureTop,
+    width: page.pageWidthCm - left * 2,
+    height: Math.min(9, Math.max(3, room)),
   };
 
-  line('How to build your model', 0.8);
-  line(title, 0.42, left, 1.2);
-
-  line('Check the size first', 0.5);
-  line(`This line should measure exactly ${check.label}. If not, print again at 100%.`);
-  const end = left + check.cm;
-  parts.push(
-    `<path d="M ${left} ${y} H ${end} M ${left} ${y - 0.2} v 0.4 M ${end} ${y - 0.2} v 0.4" fill="none" stroke="black" stroke-width="0.03" />`,
-  );
-  y += 1.2;
-
-  line('Steps', 0.5);
-  steps.forEach((step, i) => {
-    wrap(step).forEach((text, row) =>
-      line(row === 0 ? `${i + 1}. ${text}` : text, 0.38, row === 0 ? left : left + 0.6),
-    );
-    y += 0.15;
-  });
-  y += 0.5;
-
-  line('Panels', 0.5);
-  for (const { name, detail, count } of panels) line(`${count} × ${name}: ${detail}`);
-
-  parts.push(credit(page), '</svg>');
-  return parts.join('\n');
+  return [
+    ...openPage(page),
+    `<text x="${left}" y="2.2" font-size="0.8" fill="black">How to build your model</text>`,
+    `<text x="${left}" y="3.48" font-size="0.42" fill="black">${escape(title)}</text>`,
+    drawModel(model, picture),
+    ...body(picture.y + picture.height + 0.9).parts,
+    credit(page),
+    '</svg>',
+  ].join('\n');
 }

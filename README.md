@@ -123,7 +123,7 @@ Only cuts with a level or nearly level base are offered. The fraction names are 
 
 ## Printing and building
 
-The first page holds building instructions and a line to measure, to check the printed size. Set **Instruction page** to **Skip** to leave it out.
+The first page holds drawings of the finished model from the front and from above, building instructions and a line to measure, to check the printed size. Set **Instruction page** to **Skip** to leave it out.
 
 1. Print at **100% / actual size**, not "fit to page".
 2. The layout leaves a 0.7 cm margin. Print one page first to check that your printer doesn't clip it.

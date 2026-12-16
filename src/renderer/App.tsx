@@ -191,6 +191,7 @@ export default function App() {
     const instructions = buildInstructionsSvg(
       {
         title,
+        model: { vertices: data.vertices, faces: data.faces, windows },
         steps: buildSteps({ structure, onePerJoint: tabs === 'joint', windows: windowPages }),
         panels: data.panelTypes.map((t) => ({
           name: t.name,

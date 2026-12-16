@@ -16,6 +16,7 @@ test('the instruction page fits on the paper for every shape', () => {
       const svg = buildInstructionsSvg(
         {
           title: name,
+          model: { ...data, windows: new Set([0]) },
           steps,
           panels: data.panelTypes.map((t) => ({ name: t.name, detail: t.size ?? 'edges', count: t.count })),
           check: { cm: 10, label: '10 cm' },
@@ -25,6 +26,15 @@ test('the instruction page fits on the paper for every shape', () => {
       const rows = [...svg.matchAll(/<text x="[\d.]+" y="([\d.]+)"/g)].map((m) => Number(m[1]));
       // The last row is the credit, which belongs in the margin.
       assert.ok(Math.max(...rows.slice(0, -1)) < height - 1, name);
+      // The drawing stays on the page, above the first heading under it.
+      const points = [...svg.matchAll(/<polygon points="([^"]+)"/g)].flatMap((m) =>
+        m[1].split(' ').map((p) => p.split(',').map(Number)),
+      );
+      assert.ok(points.length > 0, name);
+      assert.ok(
+        points.every(([x, y]) => x >= 0 && x <= width && y > 3.5 && y < rows[2]),
+        name,
+      );
     }
   }
 });
