@@ -4,9 +4,7 @@ A desktop app for designing paper geodesic domes, hex domes, zomes and yurts, an
 
 Pick a shape and size, check it in the 3D preview, then print or export a PDF of flat panels with fold lines, glue tabs and labels.
 
-![3D preview of a 3V 5/8 geodesic dome](img/preview.png)
-
-![Print layout showing triangle panels with fold lines, tabs and edge labels](img/paper.png)
+![Demo of designing a model in the app](img/demo.gif)
 
 ## Download
 
