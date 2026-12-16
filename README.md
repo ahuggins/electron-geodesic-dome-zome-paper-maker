@@ -144,14 +144,15 @@ The tests cover the shape geometry, flattening and page layout. GitHub Actions r
 
 Pushing to `main` doesn't build anything. GitHub Actions publishes a release when you push a version tag. Pull requests run lint, the format and type checks and the tests. To build all platforms without releasing, run the Build workflow by hand from the Actions tab.
 
-To release, start from an up-to-date, committed `main`:
+To release, tag a commit on `main` and push the tag:
 
 ```sh
-npm version patch      # or minor, or major: updates the version, commits and tags
-git push --follow-tags
+git push
+git tag v0.1.0
+git push origin v0.1.0
 ```
 
-The tag must match the version in `package.json`, or the build fails.
+The app takes its version from the tag, so use the form `v1.2.3`. There is no version number to update in `package.json`.
 
 To build a package for your own computer, run `npm run package`; the zip lands in `release/`.
 
