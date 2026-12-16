@@ -26,6 +26,7 @@ import {
   SIDES,
   SLOPES,
   STRUCTURES,
+  TOP_DOTS,
   UNITS,
   WALLS,
   WINDOW_STYLES,
@@ -73,6 +74,7 @@ export default function App() {
     cover,
     windowStyle,
     numbers,
+    topDot,
   } = settings;
 
   const change = (changes: Partial<Settings>) =>
@@ -170,6 +172,7 @@ export default function App() {
       film,
       numbering,
     });
+    if (topDot === 'no') for (const fp of flattened) fp.markTop = false;
     // Same-sized panels then print in number order, which makes them easy to find.
     flattened.sort((a, b) => (a.number ?? 0) - (b.number ?? 0));
     // Window panels get pages of their own, so they can go on different stock.
@@ -182,7 +185,7 @@ export default function App() {
       };
     });
     return { plain: plain.svgs, glazed: glazed.svgs, skipped: plain.skipped + glazed.skipped };
-  }, [data, pageSize, tabs, windows, film, numbering]);
+  }, [data, pageSize, tabs, windows, film, numbering, topDot]);
 
   function changeSides(value: string) {
     change({ sides: value, levels: defaultLevels(value) });
@@ -220,6 +223,7 @@ export default function App() {
           onePerJoint: tabs === 'joint',
           windows: windowPages,
           mapPage: numbering && coverPages + 1,
+          topDot: topDot === 'yes',
         }),
         panels: data.panelTypes.map((t) => ({
           name: t.name,
@@ -397,6 +401,14 @@ export default function App() {
 
         <SegmentedControl label="Instruction page" value={cover} onChange={set('cover')} options={COVERS} />
         <SegmentedControl label="Numbering" value={numbers} onChange={set('numbers')} options={NUMBERS} />
+        {structure === 'zome' && (
+          <SegmentedControl
+            label="Top-corner dot"
+            value={topDot}
+            onChange={set('topDot')}
+            options={TOP_DOTS}
+          />
+        )}
         {windows.size > 0 && (
           <div className="grid gap-1.5">
             <SegmentedControl

@@ -5,14 +5,16 @@ interface Model {
   windows?: { film: boolean; first: number; last: number };
   /** The first page of the assembly map, when panels and joints are numbered. */
   mapPage?: number;
+  /** Whether zome panels have their top corner marked. */
+  topDot?: boolean;
 }
 
 /** The building steps that apply to this model. */
-export function buildSteps({ structure, onePerJoint, windows, mapPage }: Model) {
+export function buildSteps({ structure, onePerJoint, windows, mapPage, topDot = true }: Model) {
   const order = {
     dome: 'Join the bottom row into a ring, then work upwards and finish at the top.',
     'hex-dome': 'Join the bottom row into a ring, then work upwards and finish at the top.',
-    zome: 'Start with Row 1 around the top point and work down. Point the corner with the dot upwards.',
+    zome: `Start with Row 1 around the top point and work down.${topDot ? ' Point the corner with the dot upwards.' : ''}`,
     yurt: 'Glue the wall panels into a ring. Make the roof separately, then join it to the walls.',
   }[structure];
   const sheets =

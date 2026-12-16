@@ -7,6 +7,7 @@ export type GlueTabs = 'all' | 'joint';
 export type Cover = 'yes' | 'no';
 export type WindowStyle = 'cut' | 'film';
 export type Numbers = 'yes' | 'no';
+export type TopDot = 'yes' | 'no';
 
 export const STRUCTURES: Option<Structure>[] = [
   ['dome', 'Geodesic'],
@@ -67,6 +68,11 @@ export const NUMBERS: Option<Numbers>[] = [
   ['no', 'Off'],
 ];
 
+export const TOP_DOTS: Option<TopDot>[] = [
+  ['yes', 'Show'],
+  ['no', 'Hide'],
+];
+
 export const defaultLevels = (sides: string) => String(Number(sides) / 2 + 1);
 export const levelOptions = (sides: string) =>
   Array.from({ length: Number(sides) - 1 }, (_, i): Option => {
@@ -97,6 +103,8 @@ export interface Settings {
   cover: Cover;
   windowStyle: WindowStyle;
   numbers: Numbers;
+  /** Marks a zome panel's top corner. */
+  topDot: TopDot;
 }
 
 export interface Design {
@@ -124,6 +132,7 @@ export const DEFAULT_DESIGN: Design = {
     cover: 'yes',
     windowStyle: 'cut',
     numbers: 'yes',
+    topDot: 'yes',
   },
   windows: {},
 };
@@ -192,6 +201,7 @@ export function parseDesign(text: string): Design {
       windowStyle: pick(from.windowStyle, WINDOW_STYLES),
       // Files saved before numbering don't say.
       numbers: pick(from.numbers ?? DEFAULT_DESIGN.settings.numbers, NUMBERS),
+      topDot: pick(from.topDot ?? DEFAULT_DESIGN.settings.topDot, TOP_DOTS),
     },
     windows: Object.fromEntries(windows),
   };
