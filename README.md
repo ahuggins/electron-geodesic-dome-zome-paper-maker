@@ -117,11 +117,24 @@ npm run typecheck # check types (TypeScript)
 npm run format    # reformat the code (Prettier)
 ```
 
-The tests cover the dome and zome geometry, flattening and page layout. GitHub Actions runs the tests, lint, type and format checks before publishing a build.
+A git hook runs `npm test` before every push, and `npm install` turns it on. It takes about a minute. To skip it once, use `git push --no-verify`.
+
+The tests cover the dome and zome geometry, flattening and page layout. GitHub Actions runs the tests, lint, type and format checks before publishing a release.
 
 ## Releases
 
-Every push to `main` builds all platforms with GitHub Actions and publishes a new release. Changes to Markdown files and `img/` are skipped. To build a package for your own computer, run `npm run package`; the zip lands in `release/`.
+Pushing to `main` doesn't build anything. GitHub Actions publishes a release when you push a version tag. Pull requests run lint, the format and type checks and the tests. To build all platforms without releasing, run the Build workflow by hand from the Actions tab.
+
+To release, start from an up-to-date, committed `main`:
+
+```sh
+npm version patch      # or minor, or major: updates the version, commits and tags
+git push --follow-tags
+```
+
+The tag must match the version in `package.json`, or the build fails.
+
+To build a package for your own computer, run `npm run package`; the zip lands in `release/`.
 
 ## Project layout
 

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Run the tests before pushing. Skip once with: git push --no-verify
+npm test

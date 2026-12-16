@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.electron.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.electron.json --noEmit",
+    "prepare": "git config core.hooksPath .githooks || echo \"Git hooks not set up\""
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
