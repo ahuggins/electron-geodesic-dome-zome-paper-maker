@@ -29,6 +29,7 @@ export class DomeScene {
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
+    this.controls.addEventListener('change', () => this.requestRender());
 
     this.scene.add(new THREE.AmbientLight(0xffffff, 0.7));
     const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
@@ -38,6 +39,7 @@ export class DomeScene {
     this.scene.add(this.group);
 
     const canvas = this.renderer.domElement;
+    canvas.addEventListener('webglcontextrestored', () => this.requestRender());
     canvas.addEventListener('pointerdown', (e) => {
       this.pressedAt = e.button === 0 ? { x: e.clientX, y: e.clientY } : undefined;
     });
@@ -55,7 +57,7 @@ export class DomeScene {
     this.resize();
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
-    this._animate();
+    this.requestRender();
   }
 
   resize() {
@@ -64,6 +66,7 @@ export class DomeScene {
     this.camera.aspect = clientWidth / clientHeight;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(clientWidth, clientHeight);
+    this.requestRender();
   }
 
   private faceAt({ clientX, clientY }: PointerEvent): number | undefined {
@@ -77,10 +80,18 @@ export class DomeScene {
     return this.raycaster.intersectObjects(meshes, false)[0]?.object.userData.face;
   }
 
-  _animate() {
-    this.frame = requestAnimationFrame(() => this._animate());
-    this.controls.update();
-    this.renderer.render(this.scene, this.camera);
+  /**
+   * Draws one frame soon. Nothing is drawn while the picture is still, which
+   * spares the graphics chip. While the view is gliding to a stop, each update
+   * reports a change and so asks for the next frame.
+   */
+  private requestRender() {
+    if (this.frame) return;
+    this.frame = requestAnimationFrame(() => {
+      this.frame = 0;
+      this.controls.update();
+      this.renderer.render(this.scene, this.camera);
+    });
   }
 
   clearDome() {
@@ -97,6 +108,8 @@ export class DomeScene {
     this.controls.dispose();
     this.clearDome();
     this.renderer.dispose();
+    // Hand the graphics context back now; hot reload would otherwise pile them up.
+    this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
   }
 
@@ -123,6 +136,7 @@ export class DomeScene {
   }
 
   private draw() {
+    this.requestRender();
     this.clearDome();
     const data = this.data;
     if (!data) return;

@@ -18,21 +18,33 @@ export function DomePreview({ data, radius, windows, onToggleWindow, onAllWindow
   const sceneRef = useRef<DomeScene>(null);
 
   useEffect(() => {
-    const scene = new DomeScene(containerRef.current!);
+    let scene: DomeScene;
+    try {
+      scene = new DomeScene(containerRef.current!);
+    } catch {
+      // Without 3D graphics the rest of the app, printing included, still works.
+      containerRef.current!.textContent =
+        'The 3D preview could not start. Quit and reopen the app to try again.';
+      containerRef.current!.classList.add('grid', 'place-items-center', 'text-sm');
+      return;
+    }
     sceneRef.current = scene;
-    return () => scene.dispose();
+    return () => {
+      sceneRef.current = null;
+      scene.dispose();
+    };
   }, []);
 
   useEffect(() => {
-    sceneRef.current!.onPanelClick = onToggleWindow;
+    if (sceneRef.current) sceneRef.current.onPanelClick = onToggleWindow;
   }, [onToggleWindow]);
 
   useEffect(() => {
-    sceneRef.current!.setWindows(windows);
+    sceneRef.current?.setWindows(windows);
   }, [windows]);
 
   useEffect(() => {
-    sceneRef.current!.setDome(data, radius);
+    sceneRef.current?.setDome(data, radius);
   }, [data, radius]);
 
   return (
