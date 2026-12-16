@@ -51,6 +51,8 @@ export interface FlatPanel {
   cutout?: Point[];
   /** A window to be printed whole on clear film. */
   film?: boolean;
+  /** Set when panels and joints are numbered. */
+  number?: number;
   labelPositions: { point: Point; label: string }[];
   panelId: number;
   typeName?: string;

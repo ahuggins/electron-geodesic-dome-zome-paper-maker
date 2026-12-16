@@ -123,6 +123,8 @@ Only cuts with a level or nearly level base are offered. The fraction names are 
 
 ## Printing and building
 
+With **Numbering** on (the default), both edges of a glued joint carry the same number, such as C12, and each panel has a number like #7, printed small in a glue tab. An **assembly map** shows where each panel goes: add them in number order.
+
 The first page holds drawings of the finished model from the front and from above, building instructions and a line to measure, to check the printed size. Set **Instruction page** to **Skip** to leave it out.
 
 1. Print at **100% / actual size**, not "fit to page".

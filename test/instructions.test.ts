@@ -10,6 +10,7 @@ test('the instruction page fits on the paper for every shape', () => {
     structure: 'zome',
     onePerJoint: true,
     windows: { film: true, first: 8, last: 10 },
+    mapPage: 2,
   });
   for (const { width, height } of Object.values(PAGE_SIZES_CM)) {
     for (const { name, data } of samples) {

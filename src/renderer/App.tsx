@@ -20,6 +20,7 @@ import {
   FREQUENCIES,
   GLUE_TABS,
   HEX_FREQUENCIES,
+  NUMBERS,
   PAGE_SIZES,
   PITCHES,
   SIDES,
@@ -40,6 +41,8 @@ import { flattenPanels } from '@/flatten/flattenTriangle.ts';
 import { layoutPages } from '@/layout/pageLayout.ts';
 import { buildInstructionsSvg, buildPageSvg } from '@/print/svgPage.ts';
 import { buildSteps } from '@/print/instructions.ts';
+import { buildMapSvgs } from '@/print/map.ts';
+import { numberModel } from '@/print/numbering.ts';
 import { PAGE_SIZES_CM, toCm } from '@/units.ts';
 import { useSystemTheme } from '@/useSystemTheme.ts';
 
@@ -69,6 +72,7 @@ export default function App() {
     tabs,
     cover,
     windowStyle,
+    numbers,
   } = settings;
 
   const change = (changes: Partial<Settings>) =>
@@ -146,10 +150,28 @@ export default function App() {
     [setWindows],
   );
 
+  const numbering = useMemo(
+    () => (numbers === 'yes' ? numberModel(data, { topDown: structure === 'zome' }) : undefined),
+    [data, numbers, structure],
+  );
+  const mapPages = useMemo(() => {
+    if (!numbering) return [];
+    const { width, height } = PAGE_SIZES_CM[pageSize];
+    const model = { vertices: data.vertices, faces: data.faces, windows };
+    return buildMapSvgs(model, numbering, { pageWidthCm: width, pageHeightCm: height });
+  }, [data, numbering, pageSize, windows]);
+
   const film = windowStyle === 'film';
   const { plain, glazed, skipped } = useMemo(() => {
     const { width, height } = PAGE_SIZES_CM[pageSize];
-    const flattened = flattenPanels(data.panelInstances, { onePerJoint: tabs === 'joint', windows, film });
+    const flattened = flattenPanels(data.panelInstances, {
+      onePerJoint: tabs === 'joint',
+      windows,
+      film,
+      numbering,
+    });
+    // Same-sized panels then print in number order, which makes them easy to find.
+    flattened.sort((a, b) => (a.number ?? 0) - (b.number ?? 0));
     // Window panels get pages of their own, so they can go on different stock.
     const [plain, glazed] = [false, true].map((isWindow) => {
       const panels = flattened.filter((fp) => windows.has(fp.panelId) === isWindow);
@@ -160,19 +182,20 @@ export default function App() {
       };
     });
     return { plain: plain.svgs, glazed: glazed.svgs, skipped: plain.skipped + glazed.skipped };
-  }, [data, pageSize, tabs, windows, film]);
+  }, [data, pageSize, tabs, windows, film, numbering]);
 
   function changeSides(value: string) {
     change({ sides: value, levels: defaultLevels(value) });
   }
 
-  const firstWindowPage = (cover === 'yes' ? 1 : 0) + plain.length + 1;
+  const coverPages = cover === 'yes' ? 1 : 0;
+  const firstWindowPage = coverPages + mapPages.length + plain.length + 1;
   const windowPages = glazed.length
     ? { film, first: firstWindowPage, last: firstWindowPage + glazed.length - 1 }
     : undefined;
 
   const pages = (() => {
-    const panelPages = [...plain, ...glazed];
+    const panelPages = [...mapPages, ...plain, ...glazed];
     if (cover === 'no') return panelPages;
     const { width, height } = PAGE_SIZES_CM[pageSize];
     const name =
@@ -192,7 +215,12 @@ export default function App() {
       {
         title,
         model: { vertices: data.vertices, faces: data.faces, windows },
-        steps: buildSteps({ structure, onePerJoint: tabs === 'joint', windows: windowPages }),
+        steps: buildSteps({
+          structure,
+          onePerJoint: tabs === 'joint',
+          windows: windowPages,
+          mapPage: numbering && coverPages + 1,
+        }),
         panels: data.panelTypes.map((t) => ({
           name: t.name,
           detail: t.size ?? `edges ${t.edgeClasses!.join('-')}`,
@@ -368,6 +396,7 @@ export default function App() {
         <SegmentedControl label="Glue tabs" value={tabs} onChange={set('tabs')} options={GLUE_TABS} />
 
         <SegmentedControl label="Instruction page" value={cover} onChange={set('cover')} options={COVERS} />
+        <SegmentedControl label="Numbering" value={numbers} onChange={set('numbers')} options={NUMBERS} />
         {windows.size > 0 && (
           <div className="grid gap-1.5">
             <SegmentedControl

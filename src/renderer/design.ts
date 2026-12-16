@@ -6,6 +6,7 @@ export type Structure = 'dome' | 'hex-dome' | 'zome' | 'yurt';
 export type GlueTabs = 'all' | 'joint';
 export type Cover = 'yes' | 'no';
 export type WindowStyle = 'cut' | 'film';
+export type Numbers = 'yes' | 'no';
 
 export const STRUCTURES: Option<Structure>[] = [
   ['dome', 'Geodesic'],
@@ -61,6 +62,11 @@ export const WINDOW_STYLES: Option<WindowStyle>[] = [
   ['film', 'Clear film'],
 ];
 
+export const NUMBERS: Option<Numbers>[] = [
+  ['yes', 'On'],
+  ['no', 'Off'],
+];
+
 export const defaultLevels = (sides: string) => String(Number(sides) / 2 + 1);
 export const levelOptions = (sides: string) =>
   Array.from({ length: Number(sides) - 1 }, (_, i): Option => {
@@ -90,6 +96,7 @@ export interface Settings {
   tabs: GlueTabs;
   cover: Cover;
   windowStyle: WindowStyle;
+  numbers: Numbers;
 }
 
 export interface Design {
@@ -116,6 +123,7 @@ export const DEFAULT_DESIGN: Design = {
     tabs: 'all',
     cover: 'yes',
     windowStyle: 'cut',
+    numbers: 'yes',
   },
   windows: {},
 };
@@ -182,6 +190,8 @@ export function parseDesign(text: string): Design {
       tabs: pick(from.tabs, GLUE_TABS),
       cover: pick(from.cover, COVERS),
       windowStyle: pick(from.windowStyle, WINDOW_STYLES),
+      // Files saved before numbering don't say.
+      numbers: pick(from.numbers ?? DEFAULT_DESIGN.settings.numbers, NUMBERS),
     },
     windows: Object.fromEntries(windows),
   };

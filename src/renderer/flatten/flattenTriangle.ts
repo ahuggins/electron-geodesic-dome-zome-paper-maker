@@ -1,4 +1,5 @@
 import { cross, dot, normalize, sub } from '../geometry/vec3.ts';
+import type { Numbering } from '../print/numbering.ts';
 import type { FlatPanel, PanelInstance, Point, Vec3 } from '../types.ts';
 
 /**
@@ -103,6 +104,7 @@ function inset(corners: Point[], distance: number): Point[] {
  * Flattens every panel. With onePerJoint, a shared edge gets a tab on only
  * one of its two panels; base edges keep theirs. Panels whose id is in
  * `windows` get a hole to cut out, or with `film` are marked to print clear.
+ * With `numbering`, panels and joints carry their numbers.
  */
 export function flattenPanels(
   panels: PanelInstance[],
@@ -110,7 +112,8 @@ export function flattenPanels(
     onePerJoint = false,
     windows = new Set<number>(),
     film = false,
-  }: { onePerJoint?: boolean; windows?: ReadonlySet<number>; film?: boolean } = {},
+    numbering,
+  }: { onePerJoint?: boolean; windows?: ReadonlySet<number>; film?: boolean; numbering?: Numbering } = {},
 ) {
   const claimed = new Set<string>();
   const pointKey = (p: Vec3) => p.map((n) => n.toFixed(4)).join();
@@ -122,7 +125,15 @@ export function flattenPanels(
       claimed.add(key);
       return !onePerJoint || first;
     });
-    const flat = flattenPanel(panel, { tabEdges });
+    let flat = flattenPanel(panel, { tabEdges });
+    if (numbering) {
+      const joints = numbering.joints[panel.id];
+      const labelPositions = flat.labelPositions.map((l, e) => ({
+        ...l,
+        label: `${l.label}${joints[e] ?? ''}`,
+      }));
+      flat = { ...flat, labelPositions, number: numbering.panels[panel.id] };
+    }
     if (!windows.has(panel.id)) return flat;
     return film ? { ...flat, film } : { ...flat, cutout: inset(flat.corners, FRAME) };
   });
