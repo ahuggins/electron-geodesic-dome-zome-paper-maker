@@ -5,6 +5,7 @@ import { FRACTIONS, pickFraction } from '../src/renderer/geometry/presets.ts';
 import { cross, dot, sub } from '../src/renderer/geometry/vec3.ts';
 import { FRAME, flattenPanels } from '../src/renderer/flatten/flattenTriangle.ts';
 import { baseVertices, domes, hexDomes, samples, yurts, zomes } from './helpers.ts';
+import type { Vec3 } from '../src/renderer/types.ts';
 
 test('3V 5/8 dome matches the published strut and panel counts', () => {
   const d = generateDome({ frequency: 3, radius: 1, fraction: 0.625 });
@@ -97,6 +98,17 @@ test('a window leaves an even frame inside its panel', () => {
       });
       assert.ok(Math.min(...gaps) > 0.05 && Math.max(...gaps) <= FRAME + 1e-9, name);
       assert.ok(Math.max(...gaps) - Math.min(...gaps) < 1e-9, name);
+    }
+  }
+});
+
+test('no panel prints mirror-image', () => {
+  for (const { name, data } of samples) {
+    const heights = data.vertices.map((v) => v[1]);
+    const middle: Vec3 = [0, (Math.min(...heights) + Math.max(...heights)) / 2, 0];
+    for (const face of data.faces) {
+      const [a, b, c] = face.map((v) => data.vertices[v]);
+      assert.ok(dot(cross(sub(b, a), sub(c, a)), sub(a, middle)) > 0, name);
     }
   }
 });

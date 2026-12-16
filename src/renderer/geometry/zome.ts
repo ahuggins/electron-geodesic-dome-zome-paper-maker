@@ -51,10 +51,10 @@ export function generateZome({ sides, slope, levels, radius }: ZomeOptions): Sol
       const left = vertex(row, j);
       const right = vertex(row, j + 1);
       if (row < levels) {
-        faces.push([top, left, vertex(row + 1, j), right]);
+        faces.push([top, right, vertex(row + 1, j), left]);
         rows.push(`Row ${row}`);
       } else {
-        faces.push([top, left, right]);
+        faces.push([top, right, left]);
         rows.push('Base');
       }
     }
