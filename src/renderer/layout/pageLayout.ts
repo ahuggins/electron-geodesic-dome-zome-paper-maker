@@ -15,7 +15,8 @@ interface Orientation {
 
 interface Page {
   items: PlacedPanel[];
-  used: Uint8Array;
+  /** For each cell, the nearest occupied column at or left of it in that row, or -1. */
+  last: Int16Array;
   /** Row where each shape and orientation was last placed. */
   from: Map<string, number>;
 }
@@ -134,16 +135,14 @@ export function layoutPages(
   };
   const sorted = [...flattenedPanels].sort((a, b) => area(b) - area(a));
 
-  const newPage = (): Page => ({ items: [], used: new Uint8Array(width * height), from: new Map() });
+  const newPage = (): Page => ({ items: [], last: new Int16Array(width * height).fill(-1), from: new Map() });
 
   // Column of the rightmost occupied cell under the shape, or -1 if it fits.
   function collision(page: Page, shape: Orientation, x: number, y: number) {
     for (let r = 0; r < shape.rows.length; r++) {
       const [start, end] = shape.rows[r];
-      const base = (y + r) * width + x;
-      for (let c = end; c >= start; c--) {
-        if (page.used[base + c]) return x + c - start;
-      }
+      const hit = page.last[(y + r) * width + x + end];
+      if (hit >= x + start) return hit - start;
     }
     return -1;
   }
@@ -180,15 +179,18 @@ export function layoutPages(
     return best;
   }
 
+  // Occupy columns from `from` up to, but not including, `to`.
+  function fill({ last }: Page, row: number, from: number, to: number) {
+    const base = row * width;
+    for (let c = from; c < to; c++) last[base + c] = c;
+    for (let c = to; c < width && last[base + c] < to - 1; c++) last[base + c] = to - 1;
+  }
+
   function mark(page: Page, shape: Orientation, x: number, y: number) {
     shape.rows.forEach(([start, end], r) => {
       for (let row = y + r - pad; row <= y + r + pad; row++) {
         if (row < 0 || row >= height) continue;
-        page.used.fill(
-          1,
-          row * width + Math.max(0, x + start - pad),
-          row * width + Math.min(width, x + end + pad + 1),
-        );
+        fill(page, row, Math.max(0, x + start - pad), Math.min(width, x + end + pad + 1));
       }
     });
   }

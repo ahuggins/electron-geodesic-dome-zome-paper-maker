@@ -117,7 +117,7 @@ npm run typecheck # check types (TypeScript)
 npm run format    # reformat the code (Prettier)
 ```
 
-A git hook runs `npm test` before every push, and `npm install` turns it on. It takes about a minute. To skip it once, use `git push --no-verify`.
+A git hook runs `npm test` before every push, and `npm install` turns it on. It takes a few seconds. To skip it once, use `git push --no-verify`.
 
 The tests cover the dome and zome geometry, flattening and page layout. GitHub Actions runs the tests, lint, type and format checks before publishing a release.
 
