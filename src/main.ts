@@ -12,7 +12,10 @@ function createWindow() {
     },
   });
 
-  win.loadFile(join(__dirname, '..', 'dist', 'index.html'));
+  // Set by `npm run dev`, and ignored by packaged apps.
+  const devServer = app.isPackaged ? undefined : process.env.DEV_SERVER_URL;
+  if (devServer) win.loadURL(devServer);
+  else win.loadFile(join(__dirname, '..', 'dist', 'index.html'));
 
   if (!app.isPackaged) {
     win.webContents.on('console-message', ({ message }) => {

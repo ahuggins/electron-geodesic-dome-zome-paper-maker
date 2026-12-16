@@ -68,7 +68,15 @@ npm install
 npm start
 ```
 
-`npm start` builds the interface and opens the app. There is no hot reload, so restart it after changing code.
+`npm start` builds everything and opens the app, much as a release would run.
+
+While working on the code, use this instead:
+
+```sh
+npm run dev
+```
+
+Changes to the interface (`src/renderer/`) appear in the open window as you save. Changes to `src/main.ts` or `src/preload.ts` need a restart.
 
 ## Options
 
