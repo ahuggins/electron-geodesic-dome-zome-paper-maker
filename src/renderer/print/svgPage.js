@@ -34,10 +34,19 @@ export function buildPageSvg(pageItems, { pageWidthCm, pageHeightCm }) {
       );
     }
 
-    const centroid = fp.corners.reduce((acc, p) => [acc[0] + p[0] / 3, acc[1] + p[1] / 3], [0, 0]);
+    const centroid = fp.corners.reduce((acc, p) => [acc[0] + p[0] / fp.corners.length, acc[1] + p[1] / fp.corners.length], [0, 0]);
     parts.push(
       `<text x="${(centroid[0] + offsetX).toFixed(3)}" y="${(centroid[1] + offsetY).toFixed(3)}" font-size="0.2" text-anchor="middle" fill="#777">${fp.typeName || ''}</text>`
     );
+
+    if (fp.markTop) {
+      const [x, y] = fp.corners[0];
+      const [dx, dy] = [centroid[0] - x, centroid[1] - y];
+      const step = 0.6 / Math.hypot(dx, dy);
+      parts.push(
+        `<circle cx="${(x + dx * step + offsetX).toFixed(3)}" cy="${(y + dy * step + offsetY).toFixed(3)}" r="0.09" fill="black" />`
+      );
+    }
   }
 
   parts.push('</svg>');

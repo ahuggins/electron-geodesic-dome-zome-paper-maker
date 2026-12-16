@@ -1,36 +1,26 @@
-import { distance } from '../geometry/vec3.js';
+import { cross, dot, normalize, sub } from '../geometry/vec3.js';
 
 /**
- * Flattens a 3D triangular panel into exact 2D coordinates (no distortion,
+ * Flattens a flat 3D panel into exact 2D coordinates (no distortion,
  * since the panel is already planar) and builds a trapezoidal glue tab on
  * every edge, plus fold lines and edge-class label positions.
  */
-export function flattenPanel(panel, { tabHeight = 0.8, tabInset = 0.5, tabEdges = [true, true, true] } = {}) {
-  const [p0, p1, p2] = panel.vertices3d;
-  const len01 = distance(p0, p1);
-  const len12 = distance(p1, p2);
-  const len20 = distance(p2, p0);
-
-  const P0 = [0, 0];
-  const P1 = [len01, 0];
-  const cosAngle = (len01 * len01 + len20 * len20 - len12 * len12) / (2 * len01 * len20);
-  const angle = Math.acos(Math.max(-1, Math.min(1, cosAngle)));
+export function flattenPanel(panel, { tabHeight = 0.8, tabInset = 0.5, tabEdges = panel.vertices3d.map(() => true) } = {}) {
+  // Project onto the panel's own plane, with the first edge along x.
+  const [origin, second, third] = panel.vertices3d;
+  const u = normalize(sub(second, origin));
+  const v = cross(normalize(cross(u, sub(third, origin))), u);
   // Negative y: SVG's y axis points down, and positive would mirror the panel.
-  const P2 = [len20 * Math.cos(angle), -len20 * Math.sin(angle)];
-
-  const corners = [P0, P1, P2];
-  const centroid = [
-    (P0[0] + P1[0] + P2[0]) / 3,
-    (P0[1] + P1[1] + P2[1]) / 3,
-  ];
+  const corners = panel.vertices3d.map((p) => [dot(sub(p, origin), u), -dot(sub(p, origin), v)]);
+  const centroid = [0, 1].map((i) => corners.reduce((sum, c) => sum + c[i], 0) / corners.length);
 
   const outline = [];
   const foldEdges = [];
   const labelPositions = [];
 
-  for (let e = 0; e < 3; e++) {
+  for (let e = 0; e < corners.length; e++) {
     const start = corners[e];
-    const end = corners[(e + 1) % 3];
+    const end = corners[(e + 1) % corners.length];
     const dx = end[0] - start[0];
     const dy = end[1] - start[1];
     const len = Math.hypot(dx, dy);
@@ -67,7 +57,8 @@ export function flattenPanel(panel, { tabHeight = 0.8, tabInset = 0.5, tabEdges 
     });
   }
 
-  return { corners, outline, foldEdges, labelPositions, panelId: panel.id, typeName: panel.typeName };
+  const { id: panelId, typeName, markTop } = panel;
+  return { corners, outline, foldEdges, labelPositions, panelId, typeName, markTop };
 }
 
 /**
@@ -78,8 +69,9 @@ export function flattenPanels(panels, { onePerJoint = false } = {}) {
   const claimed = new Set();
   const pointKey = (p) => p.map((n) => n.toFixed(4)).join();
   return panels.map((panel) => {
-    const tabEdges = [0, 1, 2].map((e) => {
-      const key = [panel.vertices3d[e], panel.vertices3d[(e + 1) % 3]].map(pointKey).sort().join('|');
+    const points = panel.vertices3d;
+    const tabEdges = points.map((point, e) => {
+      const key = [point, points[(e + 1) % points.length]].map(pointKey).sort().join('|');
       const first = !claimed.has(key);
       claimed.add(key);
       return !onePerJoint || first;

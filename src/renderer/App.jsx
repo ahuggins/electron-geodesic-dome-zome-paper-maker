@@ -8,6 +8,7 @@ import { DomePreview } from '@/components/DomePreview';
 import { OptionSelect } from '@/components/OptionSelect';
 import { SummaryTable } from '@/components/SummaryTable';
 import { generateDome } from '@/geometry/dome.js';
+import { generateZome } from '@/geometry/zome.js';
 import { flattenPanels } from '@/flatten/flattenTriangle.js';
 import { layoutPages } from '@/layout/pageLayout.js';
 import { buildPageSvg } from '@/print/svgPage.js';
@@ -25,10 +26,23 @@ const FRACTIONS = {
 const FREQUENCIES = Object.keys(FRACTIONS).map((v) => [v, `${v}V`]);
 const THEMES = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']];
 const TABS = [['joint', 'One per joint'], ['all', 'Every edge']];
+const STRUCTURES = [['dome', 'Geodesic dome'], ['zome', 'Zome']];
+const SIDES = [['8', '8'], ['10', '10'], ['12', '12']];
+const SLOPES = [['45', 'Steep (45°)'], ['54.7', 'Classic (55°)'], ['63.4', 'Shallow (63°)']];
+const defaultLevels = (sides) => String(Number(sides) / 2 + 1);
+const levelOptions = (sides) =>
+  Array.from({ length: Number(sides) - 1 }, (_, i) => {
+    const levels = i + 2;
+    return [String(levels), levels === Number(sides) ? 'Closed (full)' : `${levels} levels`];
+  });
 const UNITS = [['cm', 'cm'], ['in', 'inches']];
 const PAGE_SIZES = Object.keys(PAGE_SIZES_CM).map((name) => [name, name]);
 
 export default function App() {
+  const [structure, setStructure] = useState('dome');
+  const [sides, setSides] = useState('10');
+  const [slope, setSlope] = useState('54.7');
+  const [levels, setLevels] = useState(defaultLevels('10'));
   const [frequency, setFrequency] = useState('3');
   const [fraction, setFraction] = useState('0.625');
   const [diameter, setDiameter] = useState(30);
@@ -42,8 +56,11 @@ export default function App() {
   const radius = toCm(diameter, unit) / 2;
 
   const data = useMemo(
-    () => generateDome({ frequency: Number(frequency), radius, fraction: Number(fraction) }),
-    [frequency, radius, fraction]
+    () =>
+      structure === 'zome'
+        ? generateZome({ sides: Number(sides), slope: Number(slope), levels: Number(levels), radius })
+        : generateDome({ frequency: Number(frequency), radius, fraction: Number(fraction) }),
+    [structure, sides, slope, levels, frequency, radius, fraction]
   );
 
   const { svgs, skipped } = useMemo(() => {
@@ -61,6 +78,11 @@ export default function App() {
     setFraction(FRACTIONS[value][1][0]);
   }
 
+  function changeSides(value) {
+    setSides(value);
+    setLevels(defaultLevels(value));
+  }
+
   function applyDiameter(event) {
     event?.preventDefault();
     const value = Number(diameterText);
@@ -69,7 +91,7 @@ export default function App() {
   }
 
   async function exportPdf() {
-    const result = await window.domeApp.exportPdf({ defaultName: 'dome-plan.pdf', pageSize });
+    const result = await window.domeApp.exportPdf({ defaultName: `${structure}-plan.pdf`, pageSize });
     setStatus(result.canceled ? '' : `Saved to ${result.filePath}`);
   }
 
@@ -77,8 +99,19 @@ export default function App() {
     <div className="flex h-screen overflow-hidden print:block print:h-auto print:overflow-visible">
       <aside className="flex w-72 shrink-0 flex-col gap-4 overflow-y-auto border-r p-4 print:hidden">
         <h1 className="text-lg font-semibold">Dome Designer</h1>
-        <OptionSelect label="Frequency" value={frequency} onChange={changeFrequency} options={FREQUENCIES} />
-        <OptionSelect label="Dome fraction" value={fraction} onChange={setFraction} options={FRACTIONS[frequency]} />
+        <OptionSelect label="Structure" value={structure} onChange={setStructure} options={STRUCTURES} />
+        {structure === 'dome' ? (
+          <>
+            <OptionSelect label="Frequency" value={frequency} onChange={changeFrequency} options={FREQUENCIES} />
+            <OptionSelect label="Dome fraction" value={fraction} onChange={setFraction} options={FRACTIONS[frequency]} />
+          </>
+        ) : (
+          <>
+            <OptionSelect label="Sides" value={sides} onChange={changeSides} options={SIDES} />
+            <OptionSelect label="Slope" value={slope} onChange={setSlope} options={SLOPES} />
+            <OptionSelect label="Height" value={levels} onChange={setLevels} options={levelOptions(sides)} />
+          </>
+        )}
         <form className="grid gap-1.5" onSubmit={applyDiameter}>
           <Label htmlFor="diameter">Diameter</Label>
           <Input
@@ -120,8 +153,8 @@ export default function App() {
         />
         <SummaryTable
           title="Panels"
-          columns={['Type', 'Edges', 'Count']}
-          rows={data.panelTypes.map((t) => [t.name, t.edgeClasses.join('-'), t.count])}
+          columns={['Type', structure === 'zome' ? 'Size' : 'Edges', 'Count']}
+          rows={data.panelTypes.map((t) => [t.name, t.size ?? t.edgeClasses.join('-'), t.count])}
         />
         <p className="text-sm text-muted-foreground">{data.faces.length} panels total</p>
       </aside>

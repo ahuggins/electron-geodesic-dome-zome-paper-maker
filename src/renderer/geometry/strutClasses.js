@@ -15,10 +15,8 @@ export function computeStrutClasses(vertices, faces) {
     }
   }
 
-  for (const [a, b, c] of faces) {
-    addEdge(a, b);
-    addEdge(b, c);
-    addEdge(c, a);
+  for (const face of faces) {
+    face.forEach((a, i) => addEdge(a, face[(i + 1) % face.length]));
   }
 
   const edges = Array.from(edgeMap.values());

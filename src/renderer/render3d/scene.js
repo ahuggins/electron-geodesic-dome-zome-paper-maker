@@ -72,15 +72,12 @@ export class DomeScene {
   setDome(data, radius) {
     this.clearDome();
 
-    const positions = new Float32Array(data.faces.length * 9);
-    data.faces.forEach(([a, b, c], i) => {
-      const pts = [data.vertices[a], data.vertices[b], data.vertices[c]];
-      pts.forEach((p, k) => {
-        positions[i * 9 + k * 3] = p[0];
-        positions[i * 9 + k * 3 + 1] = p[1];
-        positions[i * 9 + k * 3 + 2] = p[2];
-      });
-    });
+    // Fan each face into triangles.
+    const positions = new Float32Array(
+      data.faces.flatMap((face) =>
+        face.slice(2).flatMap((v, i) => [face[0], face[i + 1], v].flatMap((k) => data.vertices[k]))
+      )
+    );
 
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -104,7 +101,8 @@ export class DomeScene {
       this.group.add(line);
     });
 
-    this.camera.position.set(radius * 0.1, radius * 1.4, radius * 2.4);
+    const size = Math.max(radius, ...data.vertices.map((v) => Math.hypot(...v)));
+    this.camera.position.set(size * 0.1, size * 1.4, size * 2.4);
     this.controls.target.set(0, 0, 0);
     this.controls.update();
   }

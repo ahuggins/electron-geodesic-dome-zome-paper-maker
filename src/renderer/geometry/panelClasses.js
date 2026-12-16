@@ -1,13 +1,9 @@
 export function buildPanelInstances(vertices, faces, edgeClassLookup) {
-  return faces.map((face, idx) => {
-    const [a, b, c] = face;
-    const edgeClasses = [edgeClassLookup(a, b), edgeClassLookup(b, c), edgeClassLookup(c, a)];
-    return {
-      id: idx,
-      vertices3d: [vertices[a], vertices[b], vertices[c]],
-      edgeClasses,
-    };
-  });
+  return faces.map((face, idx) => ({
+    id: idx,
+    vertices3d: face.map((v) => vertices[v]),
+    edgeClasses: face.map((v, i) => edgeClassLookup(v, face[(i + 1) % face.length])),
+  }));
 }
 
 /** Groups panel instances into shape types by their edge-class combination. */
