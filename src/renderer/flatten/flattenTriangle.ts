@@ -63,11 +63,54 @@ export function flattenPanel(
   return { corners, outline, foldEdges, labelPositions, panelId, typeName, markTop };
 }
 
+/** Width of the frame left around a window: a quarter inch. */
+export const FRAME = 0.635;
+
+/** A convex polygon shrunk so that every side moves inwards by the same distance. */
+function inset(corners: Point[], distance: number): Point[] {
+  const centre = [0, 1].map((i) => corners.reduce((sum, c) => sum + c[i], 0) / corners.length);
+  const sides = corners.map(([x, y], i) => {
+    const [x2, y2] = corners[(i + 1) % corners.length];
+    const length = Math.hypot(x2 - x, y2 - y);
+    let normal: Point = [(y - y2) / length, (x2 - x) / length];
+    let depth = (centre[0] - x) * normal[0] + (centre[1] - y) * normal[1];
+    if (depth < 0) {
+      normal = [-normal[0], -normal[1]];
+      depth = -depth;
+    }
+    return { normal, depth, along: [x2 - x, y2 - y] };
+  });
+
+  // Small panels get a thinner frame, so there is still a hole with every side.
+  let width = Math.min(distance, 0.4 * Math.min(...sides.map((s) => s.depth)));
+  for (;;) {
+    const inner = corners.map(([x, y], i): Point => {
+      const a = sides[(i + sides.length - 1) % sides.length].normal;
+      const b = sides[i].normal;
+      const scale = width / (1 + a[0] * b[0] + a[1] * b[1]);
+      return [x + (a[0] + b[0]) * scale, y + (a[1] + b[1]) * scale];
+    });
+    const intact = sides.every(({ along }, i) => {
+      const [p, q] = [inner[i], inner[(i + 1) % inner.length]];
+      return (q[0] - p[0]) * along[0] + (q[1] - p[1]) * along[1] > 0;
+    });
+    if (intact) return inner;
+    width /= 2;
+  }
+}
+
 /**
  * Flattens every panel. With onePerJoint, a shared edge gets a tab on only
- * one of its two panels; base edges keep theirs.
+ * one of its two panels; base edges keep theirs. Panels whose id is in
+ * `windows` get a hole to cut out.
  */
-export function flattenPanels(panels: PanelInstance[], { onePerJoint = false } = {}) {
+export function flattenPanels(
+  panels: PanelInstance[],
+  {
+    onePerJoint = false,
+    windows = new Set<number>(),
+  }: { onePerJoint?: boolean; windows?: ReadonlySet<number> } = {},
+) {
   const claimed = new Set<string>();
   const pointKey = (p: Vec3) => p.map((n) => n.toFixed(4)).join();
   return panels.map((panel) => {
@@ -78,6 +121,7 @@ export function flattenPanels(panels: PanelInstance[], { onePerJoint = false } =
       claimed.add(key);
       return !onePerJoint || first;
     });
-    return flattenPanel(panel, { tabEdges });
+    const flat = flattenPanel(panel, { tabEdges });
+    return windows.has(panel.id) ? { ...flat, cutout: inset(flat.corners, FRAME) } : flat;
   });
 }

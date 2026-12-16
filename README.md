@@ -87,6 +87,8 @@ Changes to the interface (`src/renderer/`) appear in the open window as you save
 | Paper size | Letter or A4 |
 | Glue tabs | Every edge (default) or one per joint (saves paper) |
 
+In the 3D preview, click a panel to show it as a window, and again to undo, or use **All windows** and **Clear windows**. On the printed pages, a window has a second outline marked **Window**: cut that middle out to leave a quarter-inch frame (narrower on very small panels). Leave it open, or glue tracing paper or clear plastic behind it. Windows are forgotten when you close the app.
+
 The app follows your system's light or dark mode. Printed pages are always white.
 
 **Geodesic dome** (subdivided icosahedron, triangle panels):
@@ -118,6 +120,8 @@ Only cuts with a level or nearly level base are offered. The fraction names are 
 - **Height:** number of levels from the apex, up to a closed shape. Open zomes end in a row of half-diamonds so they sit level.
 
 ## Printing and building
+
+The first page holds building instructions and a line to measure, to check the printed size. Set **Instruction page** to **Skip** to leave it out.
 
 1. Print at **100% / actual size**, not "fit to page".
 2. The layout leaves a 0.7 cm margin. Print one page first to check that your printer doesn't clip it.

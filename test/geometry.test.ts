@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { generateDome } from '../src/renderer/geometry/dome.ts';
 import { FRACTIONS, pickFraction } from '../src/renderer/geometry/presets.ts';
 import { cross, dot, sub } from '../src/renderer/geometry/vec3.ts';
-import { baseVertices, domes, hexDomes, yurts, zomes } from './helpers.ts';
+import { FRAME, flattenPanels } from '../src/renderer/flatten/flattenTriangle.ts';
+import { baseVertices, domes, hexDomes, samples, yurts, zomes } from './helpers.ts';
 
 test('3V 5/8 dome matches the published strut and panel counts', () => {
   const d = generateDome({ frequency: 3, radius: 1, fraction: 0.625 });
@@ -83,4 +84,19 @@ test('a frequency without the chosen fraction offers the closest one', () => {
   assert.equal(pickFraction(FRACTIONS[3], '5/8')[1], '5/8');
   assert.equal(pickFraction(FRACTIONS[2], '5/8')[1], '1/2');
   assert.equal(pickFraction(FRACTIONS[2], 'Full')[1], 'Full');
+});
+
+test('a window leaves an even frame inside its panel', () => {
+  for (const { name, data } of samples) {
+    const windows = new Set(data.panelInstances.map((p) => p.id));
+    for (const { corners, cutout } of flattenPanels(data.panelInstances, { windows })) {
+      const gaps = corners.map(([x, y], i) => {
+        const [x2, y2] = corners[(i + 1) % corners.length];
+        const [px, py] = cutout![i];
+        return Math.abs((x2 - x) * (py - y) - (y2 - y) * (px - x)) / Math.hypot(x2 - x, y2 - y);
+      });
+      assert.ok(Math.min(...gaps) > 0.05 && Math.max(...gaps) <= FRAME + 1e-9, name);
+      assert.ok(Math.max(...gaps) - Math.min(...gaps) < 1e-9, name);
+    }
+  }
 });

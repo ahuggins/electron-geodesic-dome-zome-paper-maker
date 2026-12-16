@@ -1,6 +1,9 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+
+// The credit link on the printed pages (src/renderer/print/credit.ts).
+const REPO_URL = 'https://github.com/ahuggins/electron-geodesic-dome-zome-paper-maker';
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -16,6 +19,13 @@ function createWindow() {
   const devServer = app.isPackaged ? undefined : process.env.DEV_SERVER_URL;
   if (devServer) win.loadURL(devServer);
   else win.loadFile(join(__dirname, '..', 'dist', 'index.html'));
+
+  // Clicking the credit opens the browser instead of replacing the app.
+  win.webContents.on('will-navigate', (event, url) => {
+    if (url !== REPO_URL) return;
+    event.preventDefault();
+    shell.openExternal(REPO_URL);
+  });
 
   if (!app.isPackaged) {
     win.webContents.on('console-message', ({ message }) => {

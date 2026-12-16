@@ -55,6 +55,7 @@ function transform(fp: FlatPanel, angle: number, dx: number, dy: number): FlatPa
   return {
     ...fp,
     corners: fp.corners.map(move),
+    cutout: fp.cutout?.map(move),
     outline: fp.outline.map(move),
     foldEdges: fp.foldEdges.map(([a, b]): [Point, Point] => [move(a), move(b)]),
     labelPositions: fp.labelPositions.map((l) => ({ ...l, point: move(l.point) })),

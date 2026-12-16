@@ -1,4 +1,5 @@
-import { useMemo, useState, type SyntheticEvent } from 'react';
+import { useCallback, useMemo, useState, type SyntheticEvent } from 'react';
+import { Box, Printer } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,7 +16,8 @@ import { generateYurt } from '@/geometry/yurt.ts';
 import { FRACTIONS, HEX_FRACTIONS, pickFraction, type Option } from '@/geometry/presets.ts';
 import { flattenPanels } from '@/flatten/flattenTriangle.ts';
 import { layoutPages } from '@/layout/pageLayout.ts';
-import { buildPageSvg } from '@/print/svgPage.ts';
+import { buildInstructionsSvg, buildPageSvg } from '@/print/svgPage.ts';
+import { buildSteps } from '@/print/instructions.ts';
 import { PAGE_SIZES_CM, toCm, type Unit } from '@/units.ts';
 import { useSystemTheme } from '@/useSystemTheme.ts';
 
@@ -89,6 +91,7 @@ export default function App() {
   const [pageSize, setPageSize] = useState<PaperSize>('Letter');
   const [status, setStatus] = useState('');
   const [tabs, setTabs] = useState<Tabs>('all');
+  const [cover, setCover] = useState<'yes' | 'no'>('yes');
   useSystemTheme();
 
   const radius = toCm(diameter, unit) / 2;
@@ -125,20 +128,74 @@ export default function App() {
     radius,
   ]);
 
+  // Windows are remembered per shape. Size doesn't change which panel is which.
+  const shape = JSON.stringify(
+    {
+      dome: [frequency, fraction],
+      'hex-dome': [hexFrequency, hexCut],
+      zome: [sides, slope, levels],
+      yurt: [yurtSides, wall, pitch],
+    }[structure].concat(structure),
+  );
+  const [windowsByShape, setWindowsByShape] = useState<Record<string, number[]>>({});
+  const windows = useMemo(() => new Set(windowsByShape[shape]), [windowsByShape, shape]);
+
+  const toggleWindow = useCallback(
+    (face: number) =>
+      setWindowsByShape((all) => {
+        const current = all[shape] ?? [];
+        const next = current.includes(face) ? current.filter((f) => f !== face) : [...current, face];
+        return { ...all, [shape]: next };
+      }),
+    [shape],
+  );
+
   const { svgs, skipped } = useMemo(() => {
     const { width, height } = PAGE_SIZES_CM[pageSize];
-    const flattened = flattenPanels(data.panelInstances, { onePerJoint: tabs === 'joint' });
+    const flattened = flattenPanels(data.panelInstances, { onePerJoint: tabs === 'joint', windows });
     const layout = layoutPages(flattened, { pageWidth: width, pageHeight: height });
     return {
       svgs: layout.pages.map((p) => buildPageSvg(p.items, { pageWidthCm: width, pageHeightCm: height })),
       skipped: layout.skipped,
     };
-  }, [data, pageSize, tabs]);
+  }, [data, pageSize, tabs, windows]);
 
   function changeSides(value: string) {
     setSides(value);
     setLevels(defaultLevels(value));
   }
+
+  const pages = (() => {
+    if (cover === 'no') return svgs;
+    const { width, height } = PAGE_SIZES_CM[pageSize];
+    const name =
+      structure === 'dome' ? 'Geodesic dome' : STRUCTURES.find(([value]) => value === structure)![1];
+    const [, fractionLabel] = pickFraction(
+      structure === 'hex-dome' ? HEX_FRACTIONS[hexFrequency] : FRACTIONS[frequency],
+      fractionName,
+    );
+    const version = {
+      dome: `${frequency}V ${fractionLabel}`,
+      'hex-dome': `${hexFrequency}V ${fractionLabel}`,
+      zome: `${sides} sides, ${levels} levels`,
+      yurt: `${yurtSides} sides`,
+    }[structure];
+    const title = `${name} (${version}), ${diameter} ${unit} across, ${data.faces.length} panels`;
+    const instructions = buildInstructionsSvg(
+      {
+        title,
+        steps: buildSteps({ structure, onePerJoint: tabs === 'joint', windows: windows.size > 0 }),
+        panels: data.panelTypes.map((t) => ({
+          name: t.name,
+          detail: t.size ?? `edges ${t.edgeClasses!.join('-')}`,
+          count: t.count,
+        })),
+        check: unit === 'in' ? { cm: toCm(4, 'in'), label: '4 inches' } : { cm: 10, label: '10 cm' },
+      },
+      { pageWidthCm: width, pageHeightCm: height },
+    );
+    return [instructions, ...svgs];
+  })();
 
   function applyDiameter(event: SyntheticEvent) {
     event.preventDefault();
@@ -232,6 +289,16 @@ export default function App() {
         <SegmentedControl label="Paper size" value={pageSize} onChange={setPageSize} options={PAGE_SIZES} />
         <SegmentedControl label="Glue tabs" value={tabs} onChange={setTabs} options={GLUE_TABS} />
 
+        <SegmentedControl
+          label="Instruction page"
+          value={cover}
+          onChange={setCover}
+          options={[
+            ['yes', 'Include'],
+            ['no', 'Skip'],
+          ]}
+        />
+
         <div className="grid gap-2">
           <Button onClick={exportPdf}>Export PDF</Button>
           <Button variant="outline" onClick={() => window.domeApp.print()}>
@@ -264,13 +331,26 @@ export default function App() {
 
       <Tabs defaultValue="3d" className="min-w-0 flex-1 gap-0 print:block">
         <TabsList className="m-2 print:hidden">
-          <TabsTrigger value="3d">3D Preview</TabsTrigger>
+          <TabsTrigger value="3d">
+            <Box aria-hidden="true" />
+            3D Preview
+          </TabsTrigger>
           <TabsTrigger value="print">
-            Print Layout ({svgs.length} page{svgs.length === 1 ? '' : 's'})
+            <Printer aria-hidden="true" />
+            Print Layout ({pages.length} page{pages.length === 1 ? '' : 's'})
           </TabsTrigger>
         </TabsList>
         <TabsContent value="3d" forceMount className="min-h-0 data-[state=inactive]:hidden print:hidden">
-          <DomePreview data={data} radius={radius} />
+          <DomePreview
+            data={data}
+            radius={radius}
+            windows={windows}
+            onToggleWindow={toggleWindow}
+            onAllWindows={() =>
+              setWindowsByShape((all) => ({ ...all, [shape]: data.faces.map((_, i) => i) }))
+            }
+            onClearWindows={() => setWindowsByShape((all) => ({ ...all, [shape]: [] }))}
+          />
         </TabsContent>
         {/* Always mounted so printing works from either tab. */}
         <TabsContent
@@ -278,7 +358,7 @@ export default function App() {
           forceMount
           className="flex min-h-0 flex-col items-center gap-5 overflow-auto bg-neutral-500 p-5 dark:bg-neutral-800 data-[state=inactive]:hidden print:!block print:overflow-visible print:bg-white print:p-0"
         >
-          {svgs.map((svg, i) => (
+          {pages.map((svg, i) => (
             <div
               key={i}
               className="shrink-0 bg-white shadow-lg print:break-after-page print:shadow-none print:last:break-after-auto"

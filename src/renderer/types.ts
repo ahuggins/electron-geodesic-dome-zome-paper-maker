@@ -47,6 +47,8 @@ export interface FlatPanel {
   corners: Point[];
   outline: Point[];
   foldEdges: [Point, Point][];
+  /** For a window, the hole to cut, with corners in the same order as `corners`. */
+  cutout?: Point[];
   labelPositions: { point: Point; label: string }[];
   panelId: number;
   typeName?: string;
