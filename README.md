@@ -1,6 +1,6 @@
 # Domes
 
-A desktop app for designing paper geodesic domes and zomes, and printing the panels to build them.
+A desktop app for designing paper geodesic domes, hex domes, zomes and yurts, and printing the panels to build them.
 
 Pick a shape and size, check it in the 3D preview, then print or export a PDF of flat panels with fold lines, glue tabs and labels.
 
@@ -82,7 +82,7 @@ Changes to the interface (`src/renderer/`) appear in the open window as you save
 
 | Setting | Choices |
 | --- | --- |
-| Structure | Geodesic dome or zome |
+| Structure | Geodesic dome, hex dome, zome or yurt |
 | Diameter | Widest width of the finished model, in cm or inches |
 | Paper size | Letter or A4 |
 | Glue tabs | Every edge (default) or one per joint (saves paper) |
@@ -99,6 +99,17 @@ The app follows your system's light or dark mode. Printed pages are always white
 | 4V | Full sphere, 1/2, 3/8 |
 
 Only cuts with a level or nearly level base are offered. The fraction names are conventional, not exact heights.
+
+**Hex dome** (the dual of a geodesic dome: 12 pentagons on a full ball, the rest hexagons):
+
+- **Frequency:** 2V, 3V or 4V
+- **Dome fraction:** approximately 3/8 (not 3V), 1/2, 5/8, 3/4, or a full sphere. The bottom panels are trimmed so the base is level.
+
+**Yurt** (rectangular wall panels under a pointed roof, open underneath):
+
+- **Sides:** 8, 12 or 16
+- **Wall height:** low, medium or tall
+- **Roof slope:** 20°, 30° or 40°
 
 **Zome** (polar zonohedron, diamond panels):
 
@@ -127,7 +138,7 @@ npm run format    # reformat the code (Prettier)
 
 A git hook runs `npm test` before every push, and `npm install` turns it on. It takes a few seconds. To skip it once, use `git push --no-verify`.
 
-The tests cover the dome and zome geometry, flattening and page layout. GitHub Actions runs the tests, lint, type and format checks before publishing a release.
+The tests cover the shape geometry, flattening and page layout. GitHub Actions runs the tests, lint, type and format checks before publishing a release.
 
 ## Releases
 
@@ -153,7 +164,7 @@ src/
   renderer/
     App.tsx        Interface
     components/    React components, including shadcn/ui
-    geometry/      Dome and zome generators
+    geometry/      Dome, zome and yurt generators
     flatten/       Turns 3D faces into flat panels with tabs
     layout/        Packs panels onto pages
     print/         Draws each page as SVG

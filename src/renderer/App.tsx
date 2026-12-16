@@ -9,14 +9,16 @@ import { OptionSelect } from '@/components/OptionSelect';
 import { SummaryTable } from '@/components/SummaryTable';
 import { generateDome } from '@/geometry/dome.ts';
 import { generateZome } from '@/geometry/zome.ts';
-import { FRACTIONS, type Option } from '@/geometry/presets.ts';
+import { generateHexDome } from '@/geometry/hexDome.ts';
+import { generateYurt } from '@/geometry/yurt.ts';
+import { FRACTIONS, HEX_FRACTIONS, type Option } from '@/geometry/presets.ts';
 import { flattenPanels } from '@/flatten/flattenTriangle.ts';
 import { layoutPages } from '@/layout/pageLayout.ts';
 import { buildPageSvg } from '@/print/svgPage.ts';
 import { PAGE_SIZES_CM, toCm, type Unit } from '@/units.ts';
 import { useSystemTheme } from '@/useSystemTheme.ts';
 
-type Structure = 'dome' | 'zome';
+type Structure = 'dome' | 'hex-dome' | 'zome' | 'yurt';
 type Tabs = 'all' | 'joint';
 
 const FREQUENCIES: Option[] = Object.keys(FRACTIONS).map((v) => [v, `${v}V`]);
@@ -26,7 +28,25 @@ const GLUE_TABS: Option<Tabs>[] = [
 ];
 const STRUCTURES: Option<Structure>[] = [
   ['dome', 'Geodesic dome'],
+  ['hex-dome', 'Hex dome'],
   ['zome', 'Zome'],
+  ['yurt', 'Yurt'],
+];
+const HEX_FREQUENCIES: Option[] = Object.keys(HEX_FRACTIONS).map((v) => [v, `${v}V`]);
+const YURT_SIDES: Option[] = [
+  ['8', '8'],
+  ['12', '12'],
+  ['16', '16'],
+];
+const WALLS: Option[] = [
+  ['0.15', 'Low'],
+  ['0.25', 'Medium'],
+  ['0.35', 'Tall'],
+];
+const PITCHES: Option[] = [
+  ['20', 'Shallow (20°)'],
+  ['30', 'Classic (30°)'],
+  ['40', 'Steep (40°)'],
 ];
 const SIDES: Option[] = [
   ['8', '8'],
@@ -57,6 +77,11 @@ export default function App() {
   const [levels, setLevels] = useState(defaultLevels('10'));
   const [frequency, setFrequency] = useState('3');
   const [fraction, setFraction] = useState('0.625');
+  const [hexFrequency, setHexFrequency] = useState('3');
+  const [hexCut, setHexCut] = useState('-0.25');
+  const [yurtSides, setYurtSides] = useState('12');
+  const [wall, setWall] = useState('0.25');
+  const [pitch, setPitch] = useState('30');
   const [diameter, setDiameter] = useState(30);
   const [diameterText, setDiameterText] = useState('30');
   const [unit, setUnit] = useState<Unit>('cm');
@@ -67,13 +92,31 @@ export default function App() {
 
   const radius = toCm(diameter, unit) / 2;
 
-  const data = useMemo(
-    () =>
-      structure === 'zome'
-        ? generateZome({ sides: Number(sides), slope: Number(slope), levels: Number(levels), radius })
-        : generateDome({ frequency: Number(frequency), radius, fraction: Number(fraction) }),
-    [structure, sides, slope, levels, frequency, radius, fraction],
-  );
+  const data = useMemo(() => {
+    switch (structure) {
+      case 'dome':
+        return generateDome({ frequency: Number(frequency), radius, fraction: Number(fraction) });
+      case 'hex-dome':
+        return generateHexDome({ frequency: Number(hexFrequency), radius, cut: Number(hexCut) });
+      case 'zome':
+        return generateZome({ sides: Number(sides), slope: Number(slope), levels: Number(levels), radius });
+      case 'yurt':
+        return generateYurt({ sides: Number(yurtSides), wall: Number(wall), pitch: Number(pitch), radius });
+    }
+  }, [
+    structure,
+    frequency,
+    fraction,
+    hexFrequency,
+    hexCut,
+    sides,
+    slope,
+    levels,
+    yurtSides,
+    wall,
+    pitch,
+    radius,
+  ]);
 
   const { svgs, skipped } = useMemo(() => {
     const { width, height } = PAGE_SIZES_CM[pageSize];
@@ -88,6 +131,14 @@ export default function App() {
   function changeFrequency(value: string) {
     setFrequency(value);
     setFraction(FRACTIONS[value][1][0]);
+  }
+
+  function changeHexFrequency(value: string) {
+    setHexFrequency(value);
+    // Cut heights differ between frequencies, so keep the same named fraction.
+    const name = HEX_FRACTIONS[hexFrequency].find(([cut]) => cut === hexCut)?.[1];
+    const options = HEX_FRACTIONS[value];
+    setHexCut((options.find(([, label]) => label === name) ?? options[2])[0]);
   }
 
   function changeSides(value: string) {
@@ -112,7 +163,7 @@ export default function App() {
       <aside className="flex w-72 shrink-0 flex-col gap-4 overflow-y-auto border-r p-4 print:hidden">
         <h1 className="text-lg font-semibold">Dome Designer</h1>
         <OptionSelect label="Structure" value={structure} onChange={setStructure} options={STRUCTURES} />
-        {structure === 'dome' ? (
+        {structure === 'dome' && (
           <>
             <OptionSelect
               label="Frequency"
@@ -127,11 +178,35 @@ export default function App() {
               options={FRACTIONS[frequency]}
             />
           </>
-        ) : (
+        )}
+        {structure === 'hex-dome' && (
+          <>
+            <OptionSelect
+              label="Frequency"
+              value={hexFrequency}
+              onChange={changeHexFrequency}
+              options={HEX_FREQUENCIES}
+            />
+            <OptionSelect
+              label="Dome fraction"
+              value={hexCut}
+              onChange={setHexCut}
+              options={HEX_FRACTIONS[hexFrequency]}
+            />
+          </>
+        )}
+        {structure === 'zome' && (
           <>
             <OptionSelect label="Sides" value={sides} onChange={changeSides} options={SIDES} />
             <OptionSelect label="Slope" value={slope} onChange={setSlope} options={SLOPES} />
             <OptionSelect label="Height" value={levels} onChange={setLevels} options={levelOptions(sides)} />
+          </>
+        )}
+        {structure === 'yurt' && (
+          <>
+            <OptionSelect label="Sides" value={yurtSides} onChange={setYurtSides} options={YURT_SIDES} />
+            <OptionSelect label="Wall height" value={wall} onChange={setWall} options={WALLS} />
+            <OptionSelect label="Roof slope" value={pitch} onChange={setPitch} options={PITCHES} />
           </>
         )}
         <form className="grid gap-1.5" onSubmit={applyDiameter}>
@@ -174,7 +249,7 @@ export default function App() {
         />
         <SummaryTable
           title="Panels"
-          columns={['Type', structure === 'zome' ? 'Size' : 'Edges', 'Count']}
+          columns={['Type', data.panelTypes[0]?.size ? 'Size' : 'Edges', 'Count']}
           rows={data.panelTypes.map((t) => [t.name, t.size ?? t.edgeClasses!.join('-'), t.count])}
         />
         <p className="text-sm text-muted-foreground">{data.faces.length} panels total</p>

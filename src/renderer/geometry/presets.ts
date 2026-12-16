@@ -23,3 +23,12 @@ export const FRACTIONS: Record<string, Option[]> = {
     ['0.375', '3/8'],
   ],
 };
+
+// Cut heights for hex domes (see generateHexDome), picked so the trimmed bottom
+// panels have no slivers. The fraction names are approximate.
+const whole: Option = ['-2', 'Full sphere'];
+export const HEX_FRACTIONS: Record<string, Option[]> = {
+  2: [whole, ['-0.6', '3/4'], ['-0.295', '5/8'], ['-0.1', '1/2'], ['0.25', '3/8']],
+  3: [whole, ['-0.6', '3/4'], ['-0.25', '5/8'], ['0.07', '1/2']],
+  4: [whole, ['-0.56', '3/4'], ['-0.305', '5/8'], ['-0.06', '1/2'], ['0.195', '3/8']],
+};

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateDome } from '../src/renderer/geometry/dome.ts';
 import { cross, dot, sub } from '../src/renderer/geometry/vec3.ts';
-import { baseVertices, domes, zomes } from './helpers.ts';
+import { baseVertices, domes, hexDomes, yurts, zomes } from './helpers.ts';
 
 test('3V 5/8 dome matches the published strut and panel counts', () => {
   const d = generateDome({ frequency: 3, radius: 1, fraction: 0.625 });
@@ -17,7 +17,7 @@ test('3V 5/8 dome matches the published strut and panel counts', () => {
 });
 
 test('every shape is a single surface with no missing faces', () => {
-  for (const { name, closed, data } of [...domes, ...zomes]) {
+  for (const { name, closed, data } of [...domes, ...zomes, ...hexDomes, ...yurts]) {
     const euler = data.vertices.length - data.edges.length + data.faces.length;
     assert.equal(euler, closed ? 2 : 1, name);
   }
@@ -50,4 +50,30 @@ test('zome diamonds are flat with four equal sides', () => {
       assert.equal(new Set(edgeClasses).size, 1, name);
     }
   }
+});
+
+test('open hex domes and yurts sit exactly level', () => {
+  for (const { name, closed, data } of [...hexDomes, ...yurts]) {
+    if (closed) continue;
+    const heights = baseVertices(data).map((v) => v[1]);
+    assert.ok(Math.max(...heights) - Math.min(...heights) < 1e-6, name);
+  }
+});
+
+test('hex dome and yurt panels are flat and face outward', () => {
+  for (const { name, data } of [...hexDomes, ...yurts]) {
+    for (const { vertices3d } of data.panelInstances) {
+      const [a, b, c] = vertices3d;
+      const normal = cross(sub(b, a), sub(c, a));
+      assert.ok(dot(normal, a) > 0, name);
+      for (const p of vertices3d) assert.ok(Math.abs(dot(sub(p, a), normal)) < 1e-6, name);
+    }
+  }
+});
+
+test('a full 3V hex dome has 12 pentagons and 80 hexagons', () => {
+  const full = hexDomes.find((d) => d.name === '3V hex dome, Full sphere')!;
+  const sides = full.data.faces.map((face) => face.length);
+  assert.equal(sides.filter((n) => n === 5).length, 12);
+  assert.equal(sides.filter((n) => n === 6).length, 80);
 });

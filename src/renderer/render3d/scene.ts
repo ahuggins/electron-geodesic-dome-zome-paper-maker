@@ -2,14 +2,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Solid } from '../types.ts';
 
-const STRUT_CLASS_COLORS: Record<string, number> = {
-  A: 0xe63946,
-  B: 0x2a9d8f,
-  C: 0x264653,
-  D: 0xe9c46a,
-  E: 0xf4a261,
-  F: 0x8338ec,
-};
+// Class A takes the first colour and so on, repeating past F.
+const STRUT_CLASS_COLORS = [0xe63946, 0x2a9d8f, 0x264653, 0xe9c46a, 0xf4a261, 0x8338ec];
 
 export class DomeScene {
   private container: HTMLElement;
@@ -101,7 +95,7 @@ export class DomeScene {
         new THREE.Vector3(...a),
         new THREE.Vector3(...b),
       ]);
-      const color = STRUT_CLASS_COLORS[edge.classLabel] ?? 0x333333;
+      const color = STRUT_CLASS_COLORS[(edge.classLabel.charCodeAt(0) - 65) % STRUT_CLASS_COLORS.length];
       const line = new THREE.Line(edgeGeom, new THREE.LineBasicMaterial({ color }));
       this.group.add(line);
     });
