@@ -1,62 +1,194 @@
+const CELL = 0.05; // cm per raster cell
+
 export function boundingBox(points) {
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const [x, y] of points) {
-    if (x < minX) minX = x;
-    if (x > maxX) maxX = x;
-    if (y < minY) minY = y;
-    if (y > maxY) maxY = y;
-  }
-  return { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY };
+  const xs = points.map((p) => p[0]);
+  const ys = points.map((p) => p[1]);
+  const minX = Math.min(...xs);
+  const minY = Math.min(...ys);
+  return { minX, minY, width: Math.max(...xs) - minX, height: Math.max(...ys) - minY };
 }
 
-/** Deterministic shelf packing of flattened panels onto pages. */
-export function layoutPages(flattenedPanels, { pageWidth, pageHeight, margin = 1, gap = 0.3 }) {
-  const items = flattenedPanels
-    .map((fp) => ({ fp, box: boundingBox(fp.outline) }))
-    .sort((a, b) => b.box.height - a.box.height);
+// Monotone chain. Packing uses hulls, so every raster row is a single span.
+export function convexHull(points) {
+  const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const turn = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (list) => {
+    const out = [];
+    for (const p of list) {
+      while (out.length > 1 && turn(out[out.length - 2], out[out.length - 1], p) <= 0) out.pop();
+      out.push(p);
+    }
+    out.pop();
+    return out;
+  };
+  return [...half(sorted), ...half(sorted.reverse())];
+}
 
-  const usableWidth = pageWidth - margin * 2;
-  const usableHeight = pageHeight - margin * 2;
+function transform(fp, angle, dx, dy) {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const move = ([x, y]) => [x * cos - y * sin + dx, x * sin + y * cos + dy];
+  return {
+    ...fp,
+    corners: fp.corners.map(move),
+    outline: fp.outline.map(move),
+    foldEdges: fp.foldEdges.map((edge) => edge.map(move)),
+    labelPositions: fp.labelPositions.map((l) => ({ ...l, point: move(l.point) })),
+  };
+}
 
+// For each raster row the shape touches, the first and last column it covers.
+function rasterize(hull) {
+  const rows = [];
+  const count = Math.ceil(boundingBox(hull).height / CELL);
+  for (let row = 0; row < count; row++) {
+    const top = row * CELL;
+    const bottom = top + CELL;
+    let min = Infinity;
+    let max = -Infinity;
+    hull.forEach((a, i) => {
+      const b = hull[(i + 1) % hull.length];
+      const lo = Math.max(top, Math.min(a[1], b[1]));
+      const hi = Math.min(bottom, Math.max(a[1], b[1]));
+      if (lo > hi) return;
+      for (const y of [lo, hi]) {
+        const t = a[1] === b[1] ? 0 : (y - a[1]) / (b[1] - a[1]);
+        for (const x of a[1] === b[1] ? [a[0], b[0]] : [a[0] + t * (b[0] - a[0])]) {
+          min = Math.min(min, x);
+          max = Math.max(max, x);
+        }
+      }
+    });
+    rows.push([Math.floor(min / CELL), Math.ceil(max / CELL) - 1]);
+  }
+  return rows;
+}
+
+// Every way of laying one edge flat, pointing either up or down.
+function orientations(fp) {
+  const result = [];
+  for (const [i, a] of fp.corners.entries()) {
+    const b = fp.corners[(i + 1) % fp.corners.length];
+    const flat = -Math.atan2(b[1] - a[1], b[0] - a[0]);
+    for (const angle of [flat, flat + Math.PI]) {
+      const turned = convexHull(transform(fp, angle, 0, 0).outline);
+      const box = boundingBox(turned);
+      const hull = turned.map(([x, y]) => [x - box.minX, y - box.minY]);
+      result.push({
+        angle,
+        dx: -box.minX,
+        dy: -box.minY,
+        rows: rasterize(hull),
+        cols: Math.ceil(box.width / CELL),
+      });
+    }
+  }
+  return result;
+}
+
+/**
+ * Greedy true-shape packing: each panel takes the orientation and position
+ * that ends highest up (then furthest left) on the first page with room.
+ */
+export function layoutPages(flattenedPanels, { pageWidth, pageHeight, margin = 0.7, gap = 0.15 }) {
+  const width = Math.floor((pageWidth - margin * 2) / CELL);
+  const height = Math.floor((pageHeight - margin * 2) / CELL);
+  const pad = Math.ceil(gap / CELL);
   const pages = [];
-  let page = null;
-  let cursorX = margin;
-  let cursorY = margin;
-  let rowHeight = 0;
   let skipped = 0;
 
-  function newPage() {
-    page = { items: [] };
-    pages.push(page);
-    cursorX = margin;
-    cursorY = margin;
-    rowHeight = 0;
+  const area = (fp) => {
+    const box = boundingBox(fp.outline);
+    return box.width * box.height;
+  };
+  const sorted = [...flattenedPanels].sort((a, b) => area(b) - area(a));
+
+  const newPage = () => ({ items: [], used: new Uint8Array(width * height), from: new Map() });
+
+  // Column of the rightmost occupied cell under the shape, or -1 if it fits.
+  function collision(page, shape, x, y) {
+    for (let r = 0; r < shape.rows.length; r++) {
+      const [start, end] = shape.rows[r];
+      const base = (y + r) * width + x;
+      for (let c = end; c >= start; c--) {
+        if (page.used[base + c]) return x + c - start;
+      }
+    }
+    return -1;
   }
 
-  newPage();
+  // Lowest free spot for one orientation, searching no further than `limit`.
+  function findSpot(page, shape, key, limit) {
+    const last = Math.min(height - shape.rows.length, limit);
+    // Pages only fill up, so identical shapes can resume where the last one landed.
+    for (let y = page.from.get(key) ?? 0; y <= last; y++) {
+      for (let x = 0; x <= width - shape.cols; x++) {
+        const hit = collision(page, shape, x, y);
+        if (hit < 0) {
+          page.from.set(key, y);
+          return { x, y };
+        }
+        x = hit;
+      }
+    }
+    if (limit >= height - shape.rows.length) page.from.set(key, height);
+    return null;
+  }
 
-  for (const { fp, box } of items) {
-    if (box.width > usableWidth || box.height > usableHeight) {
+  function bestPlacement(page, shapes, shapeKey) {
+    let best = null;
+    shapes.forEach((shape, i) => {
+      const limit = best ? best.bottom - shape.rows.length : height;
+      const spot = findSpot(page, shape, `${shapeKey}:${i}`, limit);
+      if (!spot) return;
+      const bottom = spot.y + shape.rows.length;
+      if (!best || bottom < best.bottom || (bottom === best.bottom && spot.x < best.x)) {
+        best = { ...spot, bottom, shape };
+      }
+    });
+    return best;
+  }
+
+  function mark(page, shape, x, y) {
+    shape.rows.forEach(([start, end], r) => {
+      for (let row = y + r - pad; row <= y + r + pad; row++) {
+        if (row < 0 || row >= height) continue;
+        page.used.fill(1, row * width + Math.max(0, x + start - pad), row * width + Math.min(width, x + end + pad + 1));
+      }
+    });
+  }
+
+  const cache = new Map();
+  for (const fp of sorted) {
+    const shapeKey = fp.outline.flat().map((n) => n.toFixed(3)).join();
+    if (!cache.has(shapeKey)) {
+      cache.set(
+        shapeKey,
+        orientations(fp).filter((s) => s.cols <= width && s.rows.length <= height)
+      );
+    }
+    const shapes = cache.get(shapeKey);
+    if (!shapes.length) {
       skipped += 1; // panel too large for the page at this scale
       continue;
     }
-    if (cursorX + box.width > margin + usableWidth) {
-      cursorX = margin;
-      cursorY += rowHeight + gap;
-      rowHeight = 0;
+
+    let page;
+    let best = null;
+    for (page of pages) {
+      best = bestPlacement(page, shapes, shapeKey);
+      if (best) break;
     }
-    if (cursorY + box.height > margin + usableHeight) {
-      newPage();
+    if (!best) {
+      page = newPage();
+      pages.push(page);
+      best = bestPlacement(page, shapes, shapeKey);
     }
-    const offsetX = cursorX - box.minX;
-    const offsetY = cursorY - box.minY;
-    page.items.push({ fp, offsetX, offsetY, box });
-    cursorX += box.width + gap;
-    rowHeight = Math.max(rowHeight, box.height);
+    const { shape, x, y } = best;
+    mark(page, shape, x, y);
+    const placed = transform(fp, shape.angle, shape.dx + margin + x * CELL, shape.dy + margin + y * CELL);
+    page.items.push({ fp: placed, offsetX: 0, offsetY: 0 });
   }
 
-  return { pages: pages.filter((p) => p.items.length), skipped };
+  return { pages: pages.map(({ items }) => ({ items })), skipped };
 }

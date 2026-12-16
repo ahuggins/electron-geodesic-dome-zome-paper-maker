@@ -14,12 +14,11 @@ export class DomeScene {
   constructor(container) {
     this.container = container;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0xeeeeee);
 
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100000);
     this.camera.position.set(0, 80, 200);
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     container.appendChild(this.renderer.domElement);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -34,7 +33,8 @@ export class DomeScene {
     this.scene.add(this.group);
 
     this.resize();
-    window.addEventListener('resize', () => this.resize());
+    this.resizeObserver = new ResizeObserver(() => this.resize());
+    this.resizeObserver.observe(container);
     this._animate();
   }
 
@@ -47,15 +47,30 @@ export class DomeScene {
   }
 
   _animate() {
-    requestAnimationFrame(() => this._animate());
+    this.frame = requestAnimationFrame(() => this._animate());
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
   }
 
-  setDome(data, radius) {
-    while (this.group.children.length) {
-      this.group.remove(this.group.children[0]);
+  clearDome() {
+    for (const child of this.group.children) {
+      child.geometry.dispose();
+      child.material.dispose();
     }
+    this.group.clear();
+  }
+
+  dispose() {
+    cancelAnimationFrame(this.frame);
+    this.resizeObserver.disconnect();
+    this.controls.dispose();
+    this.clearDome();
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
+  }
+
+  setDome(data, radius) {
+    this.clearDome();
 
     const positions = new Float32Array(data.faces.length * 9);
     data.faces.forEach(([a, b, c], i) => {

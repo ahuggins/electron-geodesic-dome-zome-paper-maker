@@ -1,8 +1,7 @@
-const { ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer } = require('electron');
 
-// contextIsolation is disabled, so preload shares the renderer's global
-// scope directly — no contextBridge needed.
-window.domeApp = {
+contextBridge.exposeInMainWorld('domeApp', {
+  setTheme: (theme) => ipcRenderer.invoke('set-theme', theme),
   print: () => ipcRenderer.invoke('print'),
   exportPdf: (opts) => ipcRenderer.invoke('export-pdf', opts),
   versions: {
@@ -10,4 +9,4 @@ window.domeApp = {
     chrome: process.versions.chrome,
     electron: process.versions.electron,
   },
-};
+});

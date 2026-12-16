@@ -3,77 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <title>Paper Dome Designer</title>
-    <link rel="stylesheet" href="style.css" />
-    <script type="importmap">
-      {
-        "imports": {
-          "three": "../../node_modules/three/build/three.module.js",
-          "three/addons/": "../../node_modules/three/examples/jsm/"
-        }
-      }
-    </script>
   </head>
   <body>
-    <div id="sidebar">
-      <h2>Dome Designer</h2>
-
-      <label>
-        Frequency
-        <select id="frequency">
-          <option value="1">1V</option>
-          <option value="2">2V</option>
-          <option value="3" selected>3V</option>
-          <option value="4">4V</option>
-        </select>
-      </label>
-
-      <label>
-        Dome fraction
-        <select id="fraction">
-        </select>
-      </label>
-
-      <label>
-        Diameter
-        <input type="number" id="diameter" value="30" min="10" step="1" />
-      </label>
-
-      <label>
-        Unit
-        <select id="unit">
-          <option value="cm" selected>cm</option>
-          <option value="in">inches</option>
-        </select>
-      </label>
-
-      <label>
-        Paper size
-        <select id="pageSize">
-          <option value="Letter" selected>Letter</option>
-          <option value="A4">A4</option>
-        </select>
-      </label>
-
-      <div id="actions">
-        <button id="generate">Generate</button>
-        <button id="printBtn">Print</button>
-        <button id="exportPdfBtn">Export PDF</button>
-      </div>
-
-      <div id="status"></div>
-      <div id="warning"></div>
-      <div id="summary"></div>
-    </div>
-
-    <div id="main">
-      <div id="tabs">
-        <button id="tab3d" class="active">3D Preview</button>
-        <button id="tabPrint">Print Layout (<span id="pageCount">0 pages</span>)</button>
-      </div>
-      <div id="view3d"></div>
-      <div id="printLayout" class="hidden"></div>
-    </div>
-
-    <script type="module" src="app.js"></script>
+    <div id="root"></div>
+    <script type="module" src="./main.jsx"></script>
   </body>
 </html>

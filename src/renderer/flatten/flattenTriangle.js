@@ -5,7 +5,7 @@ import { distance } from '../geometry/vec3.js';
  * since the panel is already planar) and builds a trapezoidal glue tab on
  * every edge, plus fold lines and edge-class label positions.
  */
-export function flattenPanel(panel, { tabHeight = 0.8, tabInset = 0.5 } = {}) {
+export function flattenPanel(panel, { tabHeight = 0.8, tabInset = 0.5, tabEdges = [true, true, true] } = {}) {
   const [p0, p1, p2] = panel.vertices3d;
   const len01 = distance(p0, p1);
   const len12 = distance(p1, p2);
@@ -55,13 +55,35 @@ export function flattenPanel(panel, { tabHeight = 0.8, tabInset = 0.5 } = {}) {
       end[1] + ny * tabHeight - uy * inset,
     ];
 
-    outline.push(start, topStart, topEnd);
-    foldEdges.push([start, end]);
+    outline.push(start);
+    if (tabEdges[e]) outline.push(topStart, topEnd);
+    if (tabEdges[e]) foldEdges.push([start, end]);
     labelPositions.push({
-      point: [mid[0] + nx * tabHeight * 0.35, mid[1] + ny * tabHeight * 0.35],
+      // In the tab if there is one, otherwise just inside the edge.
+      point: tabEdges[e]
+        ? [mid[0] + nx * tabHeight * 0.35, mid[1] + ny * tabHeight * 0.35]
+        : [mid[0] - nx * 0.35, mid[1] - ny * 0.35],
       label: panel.edgeClasses[e],
     });
   }
 
   return { corners, outline, foldEdges, labelPositions, panelId: panel.id, typeName: panel.typeName };
+}
+
+/**
+ * Flattens every panel. With onePerJoint, a shared edge gets a tab on only
+ * one of its two panels; base edges keep theirs.
+ */
+export function flattenPanels(panels, { onePerJoint = false } = {}) {
+  const claimed = new Set();
+  const pointKey = (p) => p.map((n) => n.toFixed(4)).join();
+  return panels.map((panel) => {
+    const tabEdges = [0, 1, 2].map((e) => {
+      const key = [panel.vertices3d[e], panel.vertices3d[(e + 1) % 3]].map(pointKey).sort().join('|');
+      const first = !claimed.has(key);
+      claimed.add(key);
+      return !onePerJoint || first;
+    });
+    return flattenPanel(panel, { tabEdges });
+  });
 }
