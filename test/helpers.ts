@@ -22,6 +22,9 @@ export const zomes = [8, 10, 12].flatMap((sides) =>
   ),
 );
 
+// The shapes used to test flattening and page layout.
+export const samples = [...domes, ...zomes.filter((z) => z.name.includes('54.7 degrees, 6 levels'))];
+
 // Vertices on edges that belong to only one face, i.e. the open base.
 export function baseVertices({ vertices, faces }: Solid) {
   const uses = new Map<string, number>();
