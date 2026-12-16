@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState, type SyntheticEvent } from 'react';
-import { Box, Printer } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type SyntheticEvent } from 'react';
+import { Box, FolderOpen, Printer, Save } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,92 +14,80 @@ import { generateZome } from '@/geometry/zome.ts';
 import { generateHexDome } from '@/geometry/hexDome.ts';
 import { generateYurt } from '@/geometry/yurt.ts';
 import { FRACTIONS, HEX_FRACTIONS, pickFraction, type Option } from '@/geometry/presets.ts';
+import {
+  COVERS,
+  DEFAULT_DESIGN,
+  FREQUENCIES,
+  GLUE_TABS,
+  HEX_FREQUENCIES,
+  PAGE_SIZES,
+  PITCHES,
+  SIDES,
+  SLOPES,
+  STRUCTURES,
+  UNITS,
+  WALLS,
+  YURT_SIDES,
+  defaultLevels,
+  levelOptions,
+  parseDesign,
+  serializeDesign,
+  type Design,
+  type Settings,
+} from '@/design.ts';
 import { flattenPanels } from '@/flatten/flattenTriangle.ts';
 import { layoutPages } from '@/layout/pageLayout.ts';
 import { buildInstructionsSvg, buildPageSvg } from '@/print/svgPage.ts';
 import { buildSteps } from '@/print/instructions.ts';
-import { PAGE_SIZES_CM, toCm, type Unit } from '@/units.ts';
+import { PAGE_SIZES_CM, toCm } from '@/units.ts';
 import { useSystemTheme } from '@/useSystemTheme.ts';
 
-type Structure = 'dome' | 'hex-dome' | 'zome' | 'yurt';
-type Tabs = 'all' | 'joint';
-
-const FREQUENCIES: Option[] = Object.keys(FRACTIONS).map((v) => [v, `${v}V`]);
-const GLUE_TABS: Option<Tabs>[] = [
-  ['all', 'Every edge'],
-  ['joint', 'One per joint'],
-];
-const STRUCTURES: Option<Structure>[] = [
-  ['dome', 'Geodesic'],
-  ['hex-dome', 'Hex dome'],
-  ['zome', 'Zome'],
-  ['yurt', 'Yurt'],
-];
-const HEX_FREQUENCIES: Option[] = Object.keys(HEX_FRACTIONS).map((v) => [v, `${v}V`]);
-const YURT_SIDES: Option[] = [
-  ['8', '8'],
-  ['12', '12'],
-  ['16', '16'],
-];
-const WALLS: Option[] = [
-  ['0.15', 'Low'],
-  ['0.25', 'Medium'],
-  ['0.35', 'Tall'],
-];
-const PITCHES: Option[] = [
-  ['20', '20°'],
-  ['30', '30°'],
-  ['40', '40°'],
-];
-const SIDES: Option[] = [
-  ['8', '8'],
-  ['10', '10'],
-  ['12', '12'],
-];
-const SLOPES: Option[] = [
-  ['45', '45°'],
-  ['54.7', '55°'],
-  ['63.4', '63°'],
-];
-const defaultLevels = (sides: string) => String(Number(sides) / 2 + 1);
-const levelOptions = (sides: string) =>
-  Array.from({ length: Number(sides) - 1 }, (_, i): Option => {
-    const levels = i + 2;
-    return [String(levels), levels === Number(sides) ? 'Full' : String(levels)];
-  });
-const UNITS: Option<Unit>[] = [
-  ['cm', 'cm'],
-  ['in', 'inches'],
-];
-const PAGE_SIZES = (Object.keys(PAGE_SIZES_CM) as PaperSize[]).map((name): Option<PaperSize> => [name, name]);
-
 export default function App() {
-  const [structure, setStructure] = useState<Structure>('dome');
-  const [sides, setSides] = useState('10');
-  const [slope, setSlope] = useState('54.7');
-  const [levels, setLevels] = useState(defaultLevels('10'));
-  const [frequency, setFrequency] = useState('3');
-  // What was last chosen. A frequency without it shows the closest one instead.
-  const [fractionName, setFractionName] = useState('5/8');
-  const [hexFrequency, setHexFrequency] = useState('3');
-  const [yurtSides, setYurtSides] = useState('12');
-  const [wall, setWall] = useState('0.25');
-  const [pitch, setPitch] = useState('30');
-  const [diameter, setDiameter] = useState(11);
-  const [diameterText, setDiameterText] = useState('11');
-  const [unit, setUnit] = useState<Unit>('in');
-  const [pageSize, setPageSize] = useState<PaperSize>('Letter');
+  const [design, setDesign] = useState(DEFAULT_DESIGN);
+  const [saved, setSaved] = useState(() => serializeDesign(DEFAULT_DESIGN));
+  const [fileName, setFileName] = useState('');
+  const [diameterText, setDiameterText] = useState(String(DEFAULT_DESIGN.settings.diameter));
   const [status, setStatus] = useState('');
-  const [tabs, setTabs] = useState<Tabs>('all');
-  const [cover, setCover] = useState<'yes' | 'no'>('yes');
   useSystemTheme();
+
+  const { settings } = design;
+  const {
+    structure,
+    frequency,
+    fractionName,
+    hexFrequency,
+    sides,
+    slope,
+    levels,
+    yurtSides,
+    wall,
+    pitch,
+    diameter,
+    unit,
+    pageSize,
+    tabs,
+    cover,
+  } = settings;
+
+  const change = (changes: Partial<Settings>) =>
+    setDesign((d) => ({ ...d, settings: { ...d.settings, ...changes } }));
+  const set =
+    <K extends keyof Settings>(key: K) =>
+    (value: Settings[K]) =>
+      change({ [key]: value });
+
+  const contents = useMemo(() => serializeDesign(design), [design]);
+  const dirty = contents !== saved;
+  useEffect(() => {
+    window.domeApp.setDocument({ contents, dirty });
+  }, [contents, dirty]);
 
   const radius = toCm(diameter, unit) / 2;
   const [fraction] = pickFraction(FRACTIONS[frequency], fractionName);
   const [hexCut] = pickFraction(HEX_FRACTIONS[hexFrequency], fractionName);
 
   function chooseFraction(options: Option[], value: string) {
-    setFractionName(options.find(([option]) => option === value)![1]);
+    change({ fractionName: options.find(([option]) => option === value)![1] });
   }
 
   const data = useMemo(() => {
@@ -137,17 +125,23 @@ export default function App() {
       yurt: [yurtSides, wall, pitch],
     }[structure].concat(structure),
   );
-  const [windowsByShape, setWindowsByShape] = useState<Record<string, number[]>>({});
-  const windows = useMemo(() => new Set(windowsByShape[shape]), [windowsByShape, shape]);
+  // Ignore any face a file names that this shape doesn't have.
+  const windows = useMemo(
+    () => new Set(design.windows[shape]?.filter((face) => face < data.faces.length)),
+    [design.windows, shape, data],
+  );
 
+  const setWindows = useCallback(
+    (update: (current: number[]) => number[]) =>
+      setDesign((d) => ({ ...d, windows: { ...d.windows, [shape]: update(d.windows[shape] ?? []) } })),
+    [shape],
+  );
   const toggleWindow = useCallback(
     (face: number) =>
-      setWindowsByShape((all) => {
-        const current = all[shape] ?? [];
-        const next = current.includes(face) ? current.filter((f) => f !== face) : [...current, face];
-        return { ...all, [shape]: next };
-      }),
-    [shape],
+      setWindows((current) =>
+        current.includes(face) ? current.filter((f) => f !== face) : [...current, face],
+      ),
+    [setWindows],
   );
 
   const { svgs, skipped } = useMemo(() => {
@@ -161,8 +155,7 @@ export default function App() {
   }, [data, pageSize, tabs, windows]);
 
   function changeSides(value: string) {
-    setSides(value);
-    setLevels(defaultLevels(value));
+    change({ sides: value, levels: defaultLevels(value) });
   }
 
   const pages = (() => {
@@ -197,10 +190,54 @@ export default function App() {
     return [instructions, ...svgs];
   })();
 
+  async function saveDesign(saveAs = false) {
+    const written = contents;
+    const result = await window.domeApp.saveDesign(saveAs);
+    if (!result.saved) return;
+    setSaved(written);
+    setFileName(result.name);
+  }
+
+  async function openDesign() {
+    const before = contents;
+    const result = await window.domeApp.openDesign();
+    if (result.savedName) {
+      setSaved(before);
+      setFileName(result.savedName);
+    }
+    if (!result.opened) return;
+    let opened: Design;
+    try {
+      opened = parseDesign(result.contents);
+    } catch (error) {
+      setStatus((error as Error).message);
+      return;
+    }
+    await window.domeApp.acceptDesign();
+    setDesign(opened);
+    setSaved(serializeDesign(opened));
+    setFileName(result.name);
+    setDiameterText(String(opened.settings.diameter));
+    setStatus('');
+  }
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const key = event.key.toLowerCase();
+      if (!(event.metaKey || event.ctrlKey) || (key !== 's' && key !== 'o')) return;
+      event.preventDefault();
+      if (event.repeat) return;
+      if (key === 's') saveDesign(event.shiftKey);
+      else openDesign();
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
   function applyDiameter(event: SyntheticEvent) {
     event.preventDefault();
     const value = Number(diameterText);
-    if (value > 0) setDiameter(value);
+    if (value > 0) change({ diameter: value });
     else setDiameterText(String(diameter));
   }
 
@@ -213,12 +250,28 @@ export default function App() {
     <div className="flex h-screen overflow-hidden print:block print:h-auto print:overflow-visible">
       <aside className="flex w-72 shrink-0 flex-col gap-4 overflow-y-auto border-r p-4 print:hidden">
         <h1 className="text-lg font-semibold">Dome Designer</h1>
+        <div className="grid gap-1.5">
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="outline" onClick={openDesign}>
+              <FolderOpen aria-hidden="true" />
+              Open
+            </Button>
+            <Button variant="outline" onClick={() => saveDesign()}>
+              <Save aria-hidden="true" />
+              Save
+            </Button>
+          </div>
+          <p className="truncate text-xs text-muted-foreground">
+            {fileName || 'Untitled'}
+            {dirty && ' · unsaved changes'}
+          </p>
+        </div>
         <SegmentedControl
           columns={2}
           label="Structure"
           icons={STRUCTURE_ICONS}
           value={structure}
-          onChange={setStructure}
+          onChange={set('structure')}
           options={STRUCTURES}
         />
         {structure === 'dome' && (
@@ -226,7 +279,7 @@ export default function App() {
             <SegmentedControl
               label="Frequency"
               value={frequency}
-              onChange={setFrequency}
+              onChange={set('frequency')}
               options={FREQUENCIES}
             />
             <SegmentedControl
@@ -242,7 +295,7 @@ export default function App() {
             <SegmentedControl
               label="Frequency"
               value={hexFrequency}
-              onChange={setHexFrequency}
+              onChange={set('hexFrequency')}
               options={HEX_FREQUENCIES}
             />
             <SegmentedControl
@@ -256,21 +309,26 @@ export default function App() {
         {structure === 'zome' && (
           <>
             <SegmentedControl label="Sides" value={sides} onChange={changeSides} options={SIDES} />
-            <SegmentedControl label="Slope" value={slope} onChange={setSlope} options={SLOPES} />
+            <SegmentedControl label="Slope" value={slope} onChange={set('slope')} options={SLOPES} />
             <SegmentedControl
               columns={6}
               label="Height (levels)"
               value={levels}
-              onChange={setLevels}
+              onChange={set('levels')}
               options={levelOptions(sides)}
             />
           </>
         )}
         {structure === 'yurt' && (
           <>
-            <SegmentedControl label="Sides" value={yurtSides} onChange={setYurtSides} options={YURT_SIDES} />
-            <SegmentedControl label="Wall height" value={wall} onChange={setWall} options={WALLS} />
-            <SegmentedControl label="Roof slope" value={pitch} onChange={setPitch} options={PITCHES} />
+            <SegmentedControl
+              label="Sides"
+              value={yurtSides}
+              onChange={set('yurtSides')}
+              options={YURT_SIDES}
+            />
+            <SegmentedControl label="Wall height" value={wall} onChange={set('wall')} options={WALLS} />
+            <SegmentedControl label="Roof slope" value={pitch} onChange={set('pitch')} options={PITCHES} />
           </>
         )}
         <form className="grid gap-1.5" onSubmit={applyDiameter}>
@@ -285,19 +343,16 @@ export default function App() {
             onBlur={applyDiameter}
           />
         </form>
-        <SegmentedControl label="Unit" value={unit} onChange={setUnit} options={UNITS} />
-        <SegmentedControl label="Paper size" value={pageSize} onChange={setPageSize} options={PAGE_SIZES} />
-        <SegmentedControl label="Glue tabs" value={tabs} onChange={setTabs} options={GLUE_TABS} />
-
+        <SegmentedControl label="Unit" value={unit} onChange={set('unit')} options={UNITS} />
         <SegmentedControl
-          label="Instruction page"
-          value={cover}
-          onChange={setCover}
-          options={[
-            ['yes', 'Include'],
-            ['no', 'Skip'],
-          ]}
+          label="Paper size"
+          value={pageSize}
+          onChange={set('pageSize')}
+          options={PAGE_SIZES}
         />
+        <SegmentedControl label="Glue tabs" value={tabs} onChange={set('tabs')} options={GLUE_TABS} />
+
+        <SegmentedControl label="Instruction page" value={cover} onChange={set('cover')} options={COVERS} />
 
         <div className="grid gap-2">
           <Button onClick={exportPdf}>Export PDF</Button>
@@ -346,10 +401,8 @@ export default function App() {
             radius={radius}
             windows={windows}
             onToggleWindow={toggleWindow}
-            onAllWindows={() =>
-              setWindowsByShape((all) => ({ ...all, [shape]: data.faces.map((_, i) => i) }))
-            }
-            onClearWindows={() => setWindowsByShape((all) => ({ ...all, [shape]: [] }))}
+            onAllWindows={() => setWindows(() => data.faces.map((_, i) => i))}
+            onClearWindows={() => setWindows(() => [])}
           />
         </TabsContent>
         {/* Always mounted so printing works from either tab. */}

@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { handleDocuments, watchDocument } from './documents';
 
 // The credit link on the printed pages (src/renderer/print/credit.ts).
 const REPO_URL = 'https://github.com/ahuggins/electron-geodesic-dome-zome-paper-maker';
@@ -14,6 +15,8 @@ function createWindow() {
       preload: join(__dirname, 'preload.js'),
     },
   });
+
+  watchDocument(win);
 
   // Set by `npm run dev`, and ignored by packaged apps.
   const devServer = app.isPackaged ? undefined : process.env.DEV_SERVER_URL;
@@ -52,6 +55,8 @@ app.whenReady().then(() => {
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
+
+handleDocuments();
 
 ipcMain.handle('print', async (event) => {
   const win = BrowserWindow.fromWebContents(event.sender)!;

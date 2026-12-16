@@ -9,5 +9,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "files": ["src/main.ts", "src/preload.ts", "src/bridge.d.ts"]
+  "files": ["src/main.ts", "src/preload.ts", "src/documents.ts", "src/bridge.d.ts"]
 }
