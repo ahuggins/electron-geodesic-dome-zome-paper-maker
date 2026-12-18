@@ -15,6 +15,8 @@ export class DomeScene {
   private resizeObserver: ResizeObserver;
   private frame = 0;
   private data?: Solid;
+  /** The size of the shape the camera was last set for. */
+  private framedSize?: number;
   private windows: ReadonlySet<number> = new Set();
   private raycaster = new THREE.Raycaster();
   private pressedAt?: { x: number; y: number };
@@ -113,14 +115,24 @@ export class DomeScene {
     this.renderer.domElement.remove();
   }
 
-  /** Shows a new shape and frames it. */
+  /**
+   * Shows a new shape. The first one is framed; after that the view stays where the user
+   * left it, only moving in or out so the shape keeps the same size on screen. That way
+   * changing an option shows the same angle, which makes the options easy to compare.
+   */
   setDome(data: Solid, radius: number) {
     this.data = data;
     this.draw();
 
     const size = Math.max(radius, ...data.vertices.map((v) => Math.hypot(...v)));
-    this.camera.position.set(size * 0.1, size * 1.4, size * 2.4);
-    this.controls.target.set(0, 0, 0);
+    if (this.framedSize === undefined) {
+      this.camera.position.set(size * 0.1, size * 1.4, size * 2.4);
+      this.controls.target.set(0, 0, 0);
+    } else {
+      const away = this.camera.position.clone().sub(this.controls.target);
+      this.camera.position.copy(this.controls.target).addScaledVector(away, size / this.framedSize);
+    }
+    this.framedSize = size;
     this.controls.update();
   }
 

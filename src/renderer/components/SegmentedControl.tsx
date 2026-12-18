@@ -34,7 +34,7 @@ export function SegmentedControl<T extends string>({
         variant="outline"
         // Joined buttons only look right in a single row.
         spacing={columns ? 1 : 0}
-        className={`w-full ${columns ? GRID[columns] : ''}`}
+        className={`w-full items-stretch ${columns ? GRID[columns] : ''}`}
         aria-labelledby={id}
         value={value}
         // Clicking the selected option reports an empty value; keep the selection.
@@ -44,7 +44,8 @@ export function SegmentedControl<T extends string>({
           <ToggleGroupItem
             key={optionValue}
             value={optionValue}
-            className={`flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground ${icons ? 'h-11 justify-start gap-2 px-2.5' : ''}`}
+            // Long names wrap, and every button in a row grows to the tallest.
+            className={`h-auto min-w-0 flex-1 py-1.5 leading-tight whitespace-normal break-words data-[state=on]:bg-primary data-[state=on]:text-primary-foreground ${icons ? 'min-h-11 justify-start gap-2 px-2.5 text-left' : 'min-h-8'}`}
           >
             {icons?.[optionValue]}
             {name}

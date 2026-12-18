@@ -1,47 +1,15 @@
 // Everything the user can choose, and how it's written to and read from a .dome file.
-import { FRACTIONS, HEX_FRACTIONS, type Option } from './geometry/presets.ts';
+import type { Option } from './geometry/presets.ts';
+import { SHAPES, type Params } from './shapes/index.ts';
 import { PAGE_SIZES_CM, type Unit } from './units.ts';
 
-export type Structure = 'dome' | 'hex-dome' | 'zome' | 'yurt';
 export type GlueTabs = 'all' | 'joint';
 export type Cover = 'yes' | 'no';
 export type WindowStyle = 'cut' | 'film';
 export type Numbers = 'yes' | 'no';
 export type TopDot = 'yes' | 'no';
 
-export const STRUCTURES: Option<Structure>[] = [
-  ['dome', 'Geodesic'],
-  ['hex-dome', 'Hex dome'],
-  ['zome', 'Zome'],
-  ['yurt', 'Yurt'],
-];
-export const FREQUENCIES: Option[] = Object.keys(FRACTIONS).map((v) => [v, `${v}V`]);
-export const HEX_FREQUENCIES: Option[] = Object.keys(HEX_FRACTIONS).map((v) => [v, `${v}V`]);
-export const SIDES: Option[] = [
-  ['8', '8'],
-  ['10', '10'],
-  ['12', '12'],
-];
-export const SLOPES: Option[] = [
-  ['45', '45°'],
-  ['54.7', '55°'],
-  ['63.4', '63°'],
-];
-export const YURT_SIDES: Option[] = [
-  ['8', '8'],
-  ['12', '12'],
-  ['16', '16'],
-];
-export const WALLS: Option[] = [
-  ['0.15', 'Low'],
-  ['0.25', 'Medium'],
-  ['0.35', 'Tall'],
-];
-export const PITCHES: Option[] = [
-  ['20', '20°'],
-  ['30', '30°'],
-  ['40', '40°'],
-];
+export const STRUCTURES: Option[] = SHAPES.map((s) => [s.id, s.label]);
 export const UNITS: Option<Unit>[] = [
   ['cm', 'cm'],
   ['in', 'inches'],
@@ -73,29 +41,9 @@ export const TOP_DOTS: Option<TopDot>[] = [
   ['no', 'Hide'],
 ];
 
-export const defaultLevels = (sides: string) => String(Number(sides) / 2 + 1);
-export const levelOptions = (sides: string) =>
-  Array.from({ length: Number(sides) - 1 }, (_, i): Option => {
-    const levels = i + 2;
-    return [String(levels), levels === Number(sides) ? 'Full' : String(levels)];
-  });
-
-const FRACTION_NAMES = [...Object.values(FRACTIONS), ...Object.values(HEX_FRACTIONS)].flatMap((options) =>
-  options.map(([, name]): Option => [name, name]),
-);
-
 export interface Settings {
-  structure: Structure;
-  frequency: string;
-  /** What was last chosen. A frequency without it shows the closest one instead. */
-  fractionName: string;
-  hexFrequency: string;
-  sides: string;
-  slope: string;
-  levels: string;
-  yurtSides: string;
-  wall: string;
-  pitch: string;
+  /** The id of the chosen shape. */
+  structure: string;
   diameter: number;
   unit: Unit;
   pageSize: PaperSize;
@@ -109,6 +57,8 @@ export interface Settings {
 
 export interface Design {
   settings: Settings;
+  /** Each shape's own settings, kept while another shape is chosen. */
+  params: Record<string, Params>;
   /** Window faces, remembered separately for each shape. */
   windows: Record<string, number[]>;
 }
@@ -116,15 +66,6 @@ export interface Design {
 export const DEFAULT_DESIGN: Design = {
   settings: {
     structure: 'dome',
-    frequency: '3',
-    fractionName: '5/8',
-    hexFrequency: '3',
-    sides: '10',
-    slope: '54.7',
-    levels: defaultLevels('10'),
-    yurtSides: '12',
-    wall: '0.25',
-    pitch: '30',
     diameter: 11,
     unit: 'in',
     pageSize: 'Letter',
@@ -134,23 +75,33 @@ export const DEFAULT_DESIGN: Design = {
     numbers: 'yes',
     topDot: 'yes',
   },
+  params: Object.fromEntries(SHAPES.map((s) => [s.id, s.defaults])),
   windows: {},
 };
 
 const FILE_TYPE = 'paper-dome-design';
 
 /** The file's text. Equal designs give equal text, which is how changes are spotted. */
-export function serializeDesign({ settings, windows }: Design) {
+export function serializeDesign({ settings, params, windows }: Design) {
   const glazed = Object.entries(windows)
     .filter(([, faces]) => faces.length > 0)
     .map(([shape, faces]) => [shape, [...faces].sort((a, b) => a - b)] as const)
     .sort(([a], [b]) => a.localeCompare(b));
-  // Settings are written in the default's order, whatever order they were set in.
+  // Written in a fixed order, whatever order things were set in.
   const ordered = Object.fromEntries(
     Object.keys(DEFAULT_DESIGN.settings).map((key) => [key, settings[key as keyof Settings]]),
   );
+  const shapes = Object.fromEntries(
+    SHAPES.map((s) => [s.id, Object.fromEntries(s.controls.map((c) => [c.key, params[s.id][c.key]]))]),
+  );
   return JSON.stringify(
-    { type: FILE_TYPE, version: 1, settings: ordered, windows: Object.fromEntries(glazed) },
+    {
+      type: FILE_TYPE,
+      version: 2,
+      settings: ordered,
+      params: shapes,
+      windows: Object.fromEntries(glazed),
+    },
     null,
     2,
   );
@@ -167,14 +118,25 @@ export function parseDesign(text: string): Design {
   } catch {
     return fail();
   }
-  if (file?.type !== FILE_TYPE || file.version !== 1 || !file.settings) return fail();
+  if (file?.type !== FILE_TYPE || file.version !== 2 || !file.settings || !file.params) return fail();
 
   const pick = <T extends string>(value: unknown, options: Option<T>[]): T =>
     options.find(([option]) => option === value)?.[0] ?? fail();
   const from = file.settings;
-  const sides = pick(from.sides, SIDES);
   const diameter = from.diameter;
   if (typeof diameter !== 'number' || !Number.isFinite(diameter) || diameter <= 0) return fail();
+
+  // A control's options can depend on the ones before it, so check them in order.
+  const params = Object.fromEntries(
+    SHAPES.map((shape) => {
+      const given = file.params[shape.id] ?? fail();
+      const checked: Params = {};
+      for (const control of shape.controls) {
+        checked[control.key] = pick(given[control.key], control.options(checked));
+      }
+      return [shape.id, checked];
+    }),
+  );
 
   const windows = Object.entries(file.windows ?? {}).map(([shape, faces]) => {
     if (!Array.isArray(faces) || !faces.every((f) => Number.isInteger(f) && f >= 0)) return fail();
@@ -184,25 +146,16 @@ export function parseDesign(text: string): Design {
   return {
     settings: {
       structure: pick(from.structure, STRUCTURES),
-      frequency: pick(from.frequency, FREQUENCIES),
-      fractionName: pick(from.fractionName, FRACTION_NAMES),
-      hexFrequency: pick(from.hexFrequency, HEX_FREQUENCIES),
-      sides,
-      slope: pick(from.slope, SLOPES),
-      levels: pick(from.levels, levelOptions(sides)),
-      yurtSides: pick(from.yurtSides, YURT_SIDES),
-      wall: pick(from.wall, WALLS),
-      pitch: pick(from.pitch, PITCHES),
       diameter,
       unit: pick(from.unit, UNITS),
       pageSize: pick(from.pageSize, PAGE_SIZES),
       tabs: pick(from.tabs, GLUE_TABS),
       cover: pick(from.cover, COVERS),
       windowStyle: pick(from.windowStyle, WINDOW_STYLES),
-      // Files saved before numbering don't say.
-      numbers: pick(from.numbers ?? DEFAULT_DESIGN.settings.numbers, NUMBERS),
-      topDot: pick(from.topDot ?? DEFAULT_DESIGN.settings.topDot, TOP_DOTS),
+      numbers: pick(from.numbers, NUMBERS),
+      topDot: pick(from.topDot, TOP_DOTS),
     },
+    params,
     windows: Object.fromEntries(windows),
   };
 }

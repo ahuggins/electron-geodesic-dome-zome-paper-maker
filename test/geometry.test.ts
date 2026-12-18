@@ -4,7 +4,18 @@ import { generateDome } from '../src/renderer/geometry/dome.ts';
 import { FRACTIONS, pickFraction } from '../src/renderer/geometry/presets.ts';
 import { cross, dot, sub } from '../src/renderer/geometry/vec3.ts';
 import { FRAME, flattenPanels } from '../src/renderer/flatten/flattenTriangle.ts';
-import { baseVertices, domes, hexDomes, samples, yurts, zomes } from './helpers.ts';
+import {
+  baseVertices,
+  domes,
+  hexDomes,
+  archimedeans,
+  platonics,
+  prisms,
+  pyramids,
+  samples,
+  yurts,
+  zomes,
+} from './helpers.ts';
 import type { Vec3 } from '../src/renderer/types.ts';
 
 test('3V 5/8 dome matches the published strut and panel counts', () => {
@@ -20,7 +31,16 @@ test('3V 5/8 dome matches the published strut and panel counts', () => {
 });
 
 test('every shape is a single surface with no missing faces', () => {
-  for (const { name, closed, data } of [...domes, ...zomes, ...hexDomes, ...yurts]) {
+  for (const { name, closed, data } of [
+    ...domes,
+    ...zomes,
+    ...hexDomes,
+    ...yurts,
+    ...platonics,
+    ...prisms,
+    ...archimedeans,
+    ...pyramids,
+  ]) {
     const euler = data.vertices.length - data.edges.length + data.faces.length;
     assert.equal(euler, closed ? 2 : 1, name);
   }
@@ -110,5 +130,63 @@ test('no panel prints mirror-image', () => {
       const [a, b, c] = face.map((v) => data.vertices[v]);
       assert.ok(dot(cross(sub(b, a), sub(c, a)), sub(a, middle)) > 0, name);
     }
+  }
+});
+
+test('Platonic solids have the right number of equal regular faces', () => {
+  const faces = { tetrahedron: 4, cube: 6, octahedron: 8, dodecahedron: 12, icosahedron: 20 };
+  for (const { name, data } of platonics) {
+    assert.equal(data.faces.length, faces[name as keyof typeof faces], name);
+    assert.equal(data.strutClasses.length, 1, name);
+    assert.equal(data.panelTypes.length, 1, name);
+  }
+});
+
+test('prisms have two ends and a rectangle for each side', () => {
+  for (const { name, data } of prisms) {
+    const sides = Number(name.split('-')[0]);
+    assert.equal(data.faces.length, sides + 2, name);
+    assert.equal(data.faces.filter((f) => f.length === 4).length, sides + (sides === 4 ? 2 : 0), name);
+  }
+});
+
+test('solids sit on a flat face with every panel flat and facing outwards', () => {
+  for (const { name, data } of [...platonics, ...prisms, ...archimedeans, ...pyramids]) {
+    const lowest = Math.min(...data.vertices.map((v) => v[1]));
+    const onFloor = data.vertices.filter((v) => v[1] - lowest < 1e-6);
+    assert.equal(onFloor.length, data.faces[0].length, name);
+
+    const middle = [0, 1, 2].map((i) => data.vertices.reduce((s, v) => s + v[i], 0) / data.vertices.length);
+    for (const { vertices3d } of data.panelInstances) {
+      const [a, b, c, ...rest] = vertices3d;
+      const normal = cross(sub(b, a), sub(c, a));
+      for (const p of rest) assert.ok(Math.abs(dot(sub(p, a), normal)) < 1e-6, name);
+      assert.ok(dot(normal, sub(a, middle as Vec3)) > 0, name);
+    }
+  }
+});
+
+test('Archimedean solids have regular faces and one length of edge', () => {
+  const faces = {
+    'truncated-tetrahedron': 8,
+    cuboctahedron: 14,
+    'truncated-cube': 14,
+    'truncated-octahedron': 14,
+    icosidodecahedron: 32,
+    'truncated-dodecahedron': 32,
+    'truncated-icosahedron': 32,
+  };
+  for (const { name, data } of archimedeans) {
+    assert.equal(data.faces.length, faces[name as keyof typeof faces], name);
+    assert.equal(data.strutClasses.length, 1, name);
+  }
+});
+
+test('pyramids have a base and a triangle for each side', () => {
+  for (const { name, data } of pyramids) {
+    const sides = Number(name.split('-')[0]);
+    assert.equal(data.faces.length, sides + 1, name);
+    assert.equal(data.faces.filter((f) => f.length === 3).length, sides === 3 ? 4 : sides, name);
+    assert.equal(data.faces[0].length, sides, name);
   }
 });

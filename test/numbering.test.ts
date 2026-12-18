@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { flattenPanels } from '../src/renderer/flatten/flattenTriangle.ts';
-import { DEFAULT_DESIGN, parseDesign, serializeDesign } from '../src/renderer/design.ts';
 import { buildMapSvgs } from '../src/renderer/print/map.ts';
 import { numberModel } from '../src/renderer/print/numbering.ts';
 import { buildPageSvg } from '../src/renderer/print/svgPage.ts';
@@ -55,15 +54,6 @@ test('the assembly map shows every panel once, on the paper', () => {
       );
     }
   }
-});
-
-test('a design saved before numbering still opens', () => {
-  const file = JSON.parse(serializeDesign(DEFAULT_DESIGN));
-  delete file.settings.numbers;
-  delete file.settings.topDot;
-  const { settings } = parseDesign(JSON.stringify(file));
-  assert.equal(settings.numbers, 'yes');
-  assert.equal(settings.topDot, 'yes');
 });
 
 /** Whether a point is inside a polygon, by counting the sides to one side of it. */

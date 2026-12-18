@@ -4,17 +4,12 @@ import { DEFAULT_DESIGN, parseDesign, serializeDesign, type Design } from '../sr
 
 test('a saved design opens as it was', () => {
   const design: Design = {
-    settings: {
-      ...DEFAULT_DESIGN.settings,
-      structure: 'zome',
-      sides: '12',
-      levels: '12',
-      windowStyle: 'film',
-    },
+    settings: { ...DEFAULT_DESIGN.settings, structure: 'zome', windowStyle: 'film' },
+    params: { ...DEFAULT_DESIGN.params, zome: { sides: '12', slope: '45', levels: '12' } },
     windows: { zome: [4, 1], unused: [] },
   };
   const opened = parseDesign(serializeDesign(design));
-  assert.deepEqual(opened, { settings: design.settings, windows: { zome: [1, 4] } });
+  assert.deepEqual(opened, { ...design, windows: { zome: [1, 4] } });
   assert.equal(serializeDesign(opened), serializeDesign(design));
 });
 
@@ -23,9 +18,10 @@ test('files the app could not have written are refused', () => {
   const bad = [
     'not json',
     '{}',
-    { ...good, version: 2 },
-    { ...good, settings: { ...good.settings, frequency: '99' } },
-    { ...good, settings: { ...good.settings, sides: '8', levels: '11' } },
+    { ...good, version: 1 },
+    { ...good, params: { ...good.params, dome: { ...good.params.dome, frequency: '99' } } },
+    { ...good, params: { ...good.params, zome: { sides: '8', slope: '45', levels: '11' } } },
+    { ...good, params: { ...good.params, yurt: undefined } },
     { ...good, settings: { ...good.settings, diameter: -1 } },
     { ...good, windows: { x: ['1'] } },
   ];

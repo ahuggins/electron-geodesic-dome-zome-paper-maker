@@ -9,30 +9,17 @@ import { DomePreview } from '@/components/DomePreview';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { STRUCTURE_ICONS } from '@/components/StructureIcons';
 import { SummaryTable } from '@/components/SummaryTable';
-import { generateDome } from '@/geometry/dome.ts';
-import { generateZome } from '@/geometry/zome.ts';
-import { generateHexDome } from '@/geometry/hexDome.ts';
-import { generateYurt } from '@/geometry/yurt.ts';
-import { FRACTIONS, HEX_FRACTIONS, pickFraction, type Option } from '@/geometry/presets.ts';
+import { changeParam, generateShape, getShape, shapeKey } from '@/shapes/index.ts';
 import {
   COVERS,
   DEFAULT_DESIGN,
-  FREQUENCIES,
   GLUE_TABS,
-  HEX_FREQUENCIES,
   NUMBERS,
   PAGE_SIZES,
-  PITCHES,
-  SIDES,
-  SLOPES,
   STRUCTURES,
   TOP_DOTS,
   UNITS,
-  WALLS,
   WINDOW_STYLES,
-  YURT_SIDES,
-  defaultLevels,
-  levelOptions,
   parseDesign,
   serializeDesign,
   type Design,
@@ -56,26 +43,7 @@ export default function App() {
   useSystemTheme();
 
   const { settings } = design;
-  const {
-    structure,
-    frequency,
-    fractionName,
-    hexFrequency,
-    sides,
-    slope,
-    levels,
-    yurtSides,
-    wall,
-    pitch,
-    diameter,
-    unit,
-    pageSize,
-    tabs,
-    cover,
-    windowStyle,
-    numbers,
-    topDot,
-  } = settings;
+  const { structure, diameter, unit, pageSize, tabs, cover, windowStyle, numbers, topDot } = settings;
 
   const change = (changes: Partial<Settings>) =>
     setDesign((d) => ({ ...d, settings: { ...d.settings, ...changes } }));
@@ -91,48 +59,19 @@ export default function App() {
   }, [contents, dirty]);
 
   const radius = toCm(diameter, unit) / 2;
-  const [fraction] = pickFraction(FRACTIONS[frequency], fractionName);
-  const [hexCut] = pickFraction(HEX_FRACTIONS[hexFrequency], fractionName);
+  const shapeDef = getShape(structure);
+  const params = design.params[structure];
 
-  function chooseFraction(options: Option[], value: string) {
-    change({ fractionName: options.find(([option]) => option === value)![1] });
-  }
+  const setParam = (key: string, value: string) =>
+    setDesign((d) => ({
+      ...d,
+      params: { ...d.params, [structure]: changeParam(structure, d.params[structure], key, value) },
+    }));
 
-  const data = useMemo(() => {
-    switch (structure) {
-      case 'dome':
-        return generateDome({ frequency: Number(frequency), radius, fraction: Number(fraction) });
-      case 'hex-dome':
-        return generateHexDome({ frequency: Number(hexFrequency), radius, cut: Number(hexCut) });
-      case 'zome':
-        return generateZome({ sides: Number(sides), slope: Number(slope), levels: Number(levels), radius });
-      case 'yurt':
-        return generateYurt({ sides: Number(yurtSides), wall: Number(wall), pitch: Number(pitch), radius });
-    }
-  }, [
-    structure,
-    frequency,
-    fraction,
-    hexFrequency,
-    hexCut,
-    sides,
-    slope,
-    levels,
-    yurtSides,
-    wall,
-    pitch,
-    radius,
-  ]);
+  const data = useMemo(() => generateShape(structure, params, radius), [structure, params, radius]);
 
   // Windows are remembered per shape. Size doesn't change which panel is which.
-  const shape = JSON.stringify(
-    {
-      dome: [frequency, fraction],
-      'hex-dome': [hexFrequency, hexCut],
-      zome: [sides, slope, levels],
-      yurt: [yurtSides, wall, pitch],
-    }[structure].concat(structure),
-  );
+  const shape = shapeKey(structure, params);
   // Ignore any face a file names that this shape doesn't have.
   const windows = useMemo(
     () => new Set(design.windows[shape]?.filter((face) => face < data.faces.length)),
@@ -153,7 +92,7 @@ export default function App() {
   );
 
   const numbering = useMemo(
-    () => (numbers === 'yes' ? numberModel(data, { topDown: structure === 'zome' }) : undefined),
+    () => (numbers === 'yes' ? numberModel(data, { topDown: getShape(structure).topDown }) : undefined),
     [data, numbers, structure],
   );
   const mapPages = useMemo(() => {
@@ -187,10 +126,6 @@ export default function App() {
     return { plain: plain.svgs, glazed: glazed.svgs, skipped: plain.skipped + glazed.skipped };
   }, [data, pageSize, tabs, windows, film, numbering, topDot]);
 
-  function changeSides(value: string) {
-    change({ sides: value, levels: defaultLevels(value) });
-  }
-
   const coverPages = cover === 'yes' ? 1 : 0;
   const firstWindowPage = coverPages + mapPages.length + plain.length + 1;
   const windowPages = glazed.length
@@ -201,18 +136,8 @@ export default function App() {
     const panelPages = [...mapPages, ...plain, ...glazed];
     if (cover === 'no') return panelPages;
     const { width, height } = PAGE_SIZES_CM[pageSize];
-    const name =
-      structure === 'dome' ? 'Geodesic dome' : STRUCTURES.find(([value]) => value === structure)![1];
-    const [, fractionLabel] = pickFraction(
-      structure === 'hex-dome' ? HEX_FRACTIONS[hexFrequency] : FRACTIONS[frequency],
-      fractionName,
-    );
-    const version = {
-      dome: `${frequency}V ${fractionLabel}`,
-      'hex-dome': `${hexFrequency}V ${fractionLabel}`,
-      zome: `${sides} sides, ${levels} levels`,
-      yurt: `${yurtSides} sides`,
-    }[structure];
+    const name = shapeDef.coverName ?? shapeDef.label;
+    const version = shapeDef.describe(params);
     const title = `${name} (${version}), ${diameter} ${unit} across, ${data.faces.length} panels`;
     const instructions = buildInstructionsSvg(
       {
@@ -295,7 +220,7 @@ export default function App() {
 
   return (
     <div className="flex h-screen overflow-hidden print:block print:h-auto print:overflow-visible">
-      <aside className="flex w-72 shrink-0 flex-col gap-4 overflow-y-auto border-r p-4 print:hidden">
+      <aside className="flex w-80 shrink-0 flex-col gap-4 overflow-y-auto border-r p-4 print:hidden">
         <h1 className="text-lg font-semibold">Dome Designer</h1>
         <div className="grid gap-1.5">
           <div className="grid grid-cols-2 gap-2">
@@ -321,63 +246,16 @@ export default function App() {
           onChange={set('structure')}
           options={STRUCTURES}
         />
-        {structure === 'dome' && (
-          <>
-            <SegmentedControl
-              label="Frequency"
-              value={frequency}
-              onChange={set('frequency')}
-              options={FREQUENCIES}
-            />
-            <SegmentedControl
-              label="Dome fraction"
-              value={fraction}
-              onChange={(value) => chooseFraction(FRACTIONS[frequency], value)}
-              options={FRACTIONS[frequency]}
-            />
-          </>
-        )}
-        {structure === 'hex-dome' && (
-          <>
-            <SegmentedControl
-              label="Frequency"
-              value={hexFrequency}
-              onChange={set('hexFrequency')}
-              options={HEX_FREQUENCIES}
-            />
-            <SegmentedControl
-              label="Dome fraction"
-              value={hexCut}
-              onChange={(value) => chooseFraction(HEX_FRACTIONS[hexFrequency], value)}
-              options={HEX_FRACTIONS[hexFrequency]}
-            />
-          </>
-        )}
-        {structure === 'zome' && (
-          <>
-            <SegmentedControl label="Sides" value={sides} onChange={changeSides} options={SIDES} />
-            <SegmentedControl label="Slope" value={slope} onChange={set('slope')} options={SLOPES} />
-            <SegmentedControl
-              columns={6}
-              label="Height (levels)"
-              value={levels}
-              onChange={set('levels')}
-              options={levelOptions(sides)}
-            />
-          </>
-        )}
-        {structure === 'yurt' && (
-          <>
-            <SegmentedControl
-              label="Sides"
-              value={yurtSides}
-              onChange={set('yurtSides')}
-              options={YURT_SIDES}
-            />
-            <SegmentedControl label="Wall height" value={wall} onChange={set('wall')} options={WALLS} />
-            <SegmentedControl label="Roof slope" value={pitch} onChange={set('pitch')} options={PITCHES} />
-          </>
-        )}
+        {shapeDef.controls.map((control) => (
+          <SegmentedControl
+            key={`${structure}-${control.key}`}
+            columns={control.columns}
+            label={control.label}
+            value={params[control.key]}
+            onChange={(value) => setParam(control.key, value)}
+            options={control.options(params)}
+          />
+        ))}
         <form className="grid gap-1.5" onSubmit={applyDiameter}>
           <Label htmlFor="diameter">Diameter</Label>
           <Input
@@ -401,7 +279,7 @@ export default function App() {
 
         <SegmentedControl label="Instruction page" value={cover} onChange={set('cover')} options={COVERS} />
         <SegmentedControl label="Numbering" value={numbers} onChange={set('numbers')} options={NUMBERS} />
-        {structure === 'zome' && (
+        {shapeDef.topDot && (
           <SegmentedControl
             label="Top-corner dot"
             value={topDot}
