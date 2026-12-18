@@ -9,7 +9,13 @@ import type { Point } from '../types.ts';
  * outwards so steep ones can be read. A shape that nearly closes underneath gets
  * a second page seen from below.
  */
-export function buildMapSvgs({ vertices, faces, windows }: Model, numbering: Numbering, page: PageSize) {
+export function buildMapSvgs(
+  { vertices, faces, windows }: Model,
+  numbering: Numbering,
+  page: PageSize,
+  /** What to write on each face instead of its number, such as a template letter and the number. */
+  labels?: string[],
+) {
   const angles = fromTop(vertices);
   const split = Math.max(...angles) > Math.PI * 0.75;
   const middleOf = (face: number[]) => face.reduce((sum, v) => sum + angles[v], 0) / face.length;
@@ -61,9 +67,13 @@ export function buildMapSvgs({ vertices, faces, windows }: Model, numbering: Num
         area += (x * y2 - x2 * y) / 2;
         around += Math.hypot(x2 - x, y2 - y);
       });
-      const size = Math.min(0.42, Math.max(0.1, (2.2 * Math.abs(area)) / around));
+      const text = labels?.[index] ?? String(numbering.panels[index]);
+      // Longer labels take more room.
+      const size =
+        Math.min(0.42, Math.max(0.1, (2.2 * Math.abs(area)) / around)) *
+        (labels ? Math.min(1, 3 / text.length) : 1);
       numbers.push(
-        `<text x="${cx.toFixed(3)}" y="${cy.toFixed(3)}" font-size="${size.toFixed(2)}" text-anchor="middle" dominant-baseline="central" fill="black">${numbering.panels[index]}</text>`,
+        `<text x="${cx.toFixed(3)}" y="${cy.toFixed(3)}" font-size="${size.toFixed(2)}" text-anchor="middle" dominant-baseline="central" fill="black">${text}</text>`,
       );
     }
 

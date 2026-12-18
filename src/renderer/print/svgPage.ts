@@ -15,7 +15,7 @@ export function openPage({ pageWidthCm, pageHeightCm }: PageSize) {
 }
 
 /** An SVG transform that turns text to run along a to b, never upside down. */
-function alongEdge([ax, ay]: Point, [bx, by]: Point, x: number, y: number) {
+export function alongEdge([ax, ay]: Point, [bx, by]: Point, x: number, y: number) {
   let angle = (Math.atan2(by - ay, bx - ax) * 180) / Math.PI;
   if (angle > 90) angle -= 180;
   if (angle <= -90) angle += 180;

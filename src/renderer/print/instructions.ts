@@ -10,13 +10,37 @@ interface Model {
   mapPage?: number;
   /** Panels and joints are numbered, but there is no map to find them on. */
   numbered?: boolean;
+  /** Cardboard pieces are cut round templates, with no glue tabs. */
+  material?: 'paper' | 'cardboard';
+  /** Whether any panel is a window. */
+  hasWindows?: boolean;
   /** Whether zome panels have their top corner marked. */
   topDot?: boolean;
 }
 
 /** The building steps that apply to this model. */
-export function buildSteps({ structure, onePerJoint, windows, mapPage, numbered, topDot = true }: Model) {
+export function buildSteps({
+  structure,
+  onePerJoint,
+  windows,
+  mapPage,
+  numbered,
+  material = 'paper',
+  hasWindows,
+  topDot = true,
+}: Model) {
   const order = getShape(structure).order({ topDot });
+  if (material === 'cardboard') {
+    return [
+      'Cut out each template. Trace round it onto card, or stick it on, and cut out the number it says. Write the letter on the back of every piece.',
+      ...(hasWindows ? ['Pieces marked Window have a hole to cut out in the middle.'] : []),
+      mapPage
+        ? `Find each piece on the assembly map on page ${mapPage}. A piece cut from template C goes where the map says C and a number. Any piece with that letter will fit.`
+        : 'Compare with the 3D preview as you go to see where each piece goes.',
+      order,
+      'Join the edges of neighbouring pieces with tape, glue or brackets, working in number order.',
+    ];
+  }
   const sheets =
     windows &&
     (windows.first === windows.last ? `page ${windows.first}` : `pages ${windows.first} to ${windows.last}`);

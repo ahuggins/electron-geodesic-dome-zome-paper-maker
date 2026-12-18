@@ -16,6 +16,7 @@ import {
   COVERS,
   DEFAULT_DESIGN,
   GLUE_TABS,
+  MATERIALS,
   NUMBERS,
   PAGE_SIZES,
   STRUCTURES,
@@ -32,6 +33,7 @@ import { layoutPages } from '@/layout/pageLayout.ts';
 import { buildInstructionsSvg, buildPageSvg } from '@/print/svgPage.ts';
 import { buildSteps } from '@/print/instructions.ts';
 import { buildMapSvgs } from '@/print/map.ts';
+import { buildTemplatePages, describeEdges, makeTemplates } from '@/print/templates.ts';
 import { numberModel } from '@/print/numbering.ts';
 import { PAGE_SIZES_CM, toCm } from '@/units.ts';
 import { useSystemTheme } from '@/useSystemTheme.ts';
@@ -45,7 +47,8 @@ export default function App() {
   useSystemTheme();
 
   const { settings } = design;
-  const { structure, diameter, unit, pageSize, tabs, cover, windowStyle, numbers, topDot } = settings;
+  const { structure, diameter, unit, pageSize, material, tabs, cover, windowStyle, numbers, topDot } =
+    settings;
 
   const change = (changes: Partial<Settings>) =>
     setDesign((d) => ({ ...d, settings: { ...d.settings, ...changes } }));
@@ -101,15 +104,23 @@ export default function App() {
     () => (numbers === 'yes' ? numberModel(data, { topDown: getShape(structure).topDown }) : undefined),
     [data, numbers, structure],
   );
+  const cardboard = material === 'cardboard';
+  const cut = useMemo(
+    () => (cardboard ? makeTemplates(data.panelInstances, windows) : undefined),
+    [cardboard, data, windows],
+  );
   const mapPages = useMemo(() => {
     if (!numbering || getShape(structure).noMap) return [];
     const { width, height } = PAGE_SIZES_CM[pageSize];
     const model = { vertices: data.vertices, faces: data.faces, windows };
-    return buildMapSvgs(model, numbering, { pageWidthCm: width, pageHeightCm: height });
-  }, [data, numbering, structure, pageSize, windows]);
+    // On cardboard each place says which template its piece is cut from.
+    const labels = cut && data.faces.map((_, i) => `${cut.letterOf[i]}${numbering.panels[i]}`);
+    return buildMapSvgs(model, numbering, { pageWidthCm: width, pageHeightCm: height }, labels);
+  }, [data, numbering, structure, pageSize, windows, cut]);
 
   const film = windowStyle === 'film';
   const { plain, glazed, skipped } = useMemo(() => {
+    if (cardboard) return { plain: [], glazed: [], skipped: 0 };
     const { width, height } = PAGE_SIZES_CM[pageSize];
     const flattened = flattenPanels(data.panelInstances, {
       onePerJoint: tabs === 'joint',
@@ -130,7 +141,13 @@ export default function App() {
       };
     });
     return { plain: plain.svgs, glazed: glazed.svgs, skipped: plain.skipped + glazed.skipped };
-  }, [data, pageSize, tabs, windows, film, numbering, topDot]);
+  }, [cardboard, data, pageSize, tabs, windows, film, numbering, topDot]);
+  const sheets = useMemo(() => {
+    if (!cut) return { pages: [], skipped: 0 };
+    const { width, height } = PAGE_SIZES_CM[pageSize];
+    return buildTemplatePages(cut.templates, { pageWidthCm: width, pageHeightCm: height }, unit);
+  }, [cut, pageSize, unit]);
+  const tooBig = cardboard ? sheets.skipped : skipped;
 
   const coverPages = cover === 'yes' ? 1 : 0;
   const firstWindowPage = coverPages + mapPages.length + plain.length + 1;
@@ -139,7 +156,7 @@ export default function App() {
     : undefined;
 
   const pages = (() => {
-    const panelPages = [...mapPages, ...plain, ...glazed];
+    const panelPages = cardboard ? [...mapPages, ...sheets.pages] : [...mapPages, ...plain, ...glazed];
     if (cover === 'no') return panelPages;
     const { width, height } = PAGE_SIZES_CM[pageSize];
     const name = shapeDef.coverName ?? shapeDef.label;
@@ -155,13 +172,21 @@ export default function App() {
           windows: windowPages,
           mapPage: numbering && mapPages.length > 0 ? coverPages + 1 : undefined,
           numbered: numbering !== undefined,
+          material,
+          hasWindows: windows.size > 0,
           topDot: topDot === 'yes',
         }),
-        panels: data.panelTypes.map((t) => ({
-          name: t.name,
-          detail: t.size ?? `edges ${t.edgeClasses!.join('-')}`,
-          count: t.count,
-        })),
+        panels: cut
+          ? cut.templates.map((t) => ({
+              name: `template ${t.name}${t.cutout ? ' (window)' : ''}`,
+              detail: describeEdges(t.corners, unit),
+              count: t.count,
+            }))
+          : data.panelTypes.map((t) => ({
+              name: t.name,
+              detail: t.size ?? `edges ${t.edgeClasses!.join('-')}`,
+              count: t.count,
+            })),
         check: unit === 'in' ? { cm: toCm(4, 'in'), label: '4 inches' } : { cm: 10, label: '10 cm' },
       },
       { pageWidthCm: width, pageHeightCm: height },
@@ -308,11 +333,14 @@ export default function App() {
           onChange={set('pageSize')}
           options={PAGE_SIZES}
         />
-        <SegmentedControl label="Glue tabs" value={tabs} onChange={set('tabs')} options={GLUE_TABS} />
+        <SegmentedControl label="Material" value={material} onChange={set('material')} options={MATERIALS} />
+        {!cardboard && (
+          <SegmentedControl label="Glue tabs" value={tabs} onChange={set('tabs')} options={GLUE_TABS} />
+        )}
 
         <SegmentedControl label="Instruction page" value={cover} onChange={set('cover')} options={COVERS} />
         <SegmentedControl label="Numbering" value={numbers} onChange={set('numbers')} options={NUMBERS} />
-        {shapeDef.topDot && (
+        {shapeDef.topDot && !cardboard && (
           <SegmentedControl
             label="Top-corner dot"
             value={topDot}
@@ -320,7 +348,7 @@ export default function App() {
             options={TOP_DOTS}
           />
         )}
-        {windows.size > 0 && (
+        {windows.size > 0 && !cardboard && (
           <div className="grid gap-1.5">
             <SegmentedControl
               label="Windows"
@@ -348,11 +376,12 @@ export default function App() {
         </div>
 
         {status && <p className="text-xs break-all text-muted-foreground">{status}</p>}
-        {skipped > 0 && (
+        {tooBig > 0 && (
           <Alert variant="destructive">
             <AlertDescription>
-              {skipped} of {data.faces.length} panels are too big for {pageSize} and are not in the print
-              layout. Use a smaller diameter.
+              {cardboard
+                ? `${tooBig} of ${cut?.templates.length} templates are too big for ${pageSize} and are not in the print layout. Use a smaller diameter.`
+                : `${tooBig} of ${data.faces.length} panels are too big for ${pageSize} and are not in the print layout. Use a smaller diameter.`}
             </AlertDescription>
           </Alert>
         )}
@@ -364,12 +393,28 @@ export default function App() {
             rows={data.strutClasses.map((s) => [s.label, `${s.length.toFixed(2)} cm`, s.count])}
           />
         )}
-        <SummaryTable
-          title="Panels"
-          columns={['Type', data.panelTypes[0]?.size ? 'Size' : 'Edges', 'Count']}
-          rows={data.panelTypes.map((t) => [t.name, t.size ?? t.edgeClasses!.join('-'), t.count])}
-        />
-        <p className="text-sm text-muted-foreground">{data.faces.length} panels total</p>
+        {cut ? (
+          <SummaryTable
+            title="Templates"
+            columns={['Template', 'Edges', 'Cut']}
+            rows={cut.templates.map((t) => [
+              `${t.name}${t.cutout ? ' (window)' : ''}`,
+              describeEdges(t.corners, unit),
+              t.count,
+            ])}
+          />
+        ) : (
+          <SummaryTable
+            title="Panels"
+            columns={['Type', data.panelTypes[0]?.size ? 'Size' : 'Edges', 'Count']}
+            rows={data.panelTypes.map((t) => [t.name, t.size ?? t.edgeClasses!.join('-'), t.count])}
+          />
+        )}
+        <p className="text-sm text-muted-foreground">
+          {cut
+            ? `${data.faces.length} pieces from ${cut.templates.length} templates`
+            : `${data.faces.length} panels total`}
+        </p>
       </aside>
 
       <Tabs defaultValue="3d" className="min-w-0 flex-1 gap-0 print:block">

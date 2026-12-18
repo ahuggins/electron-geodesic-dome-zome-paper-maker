@@ -89,7 +89,7 @@ export function flattenPanel(
 export const FRAME = 0.635;
 
 /** A convex polygon shrunk so that every side moves inwards by the same distance. */
-function inset(corners: Point[], distance: number): Point[] {
+export function inset(corners: Point[], distance: number): Point[] {
   const centre = [0, 1].map((i) => corners.reduce((sum, c) => sum + c[i], 0) / corners.length);
   const sides = corners.map(([x, y], i) => {
     const [x2, y2] = corners[(i + 1) % corners.length];

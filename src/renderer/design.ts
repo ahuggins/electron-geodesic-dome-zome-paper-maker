@@ -4,6 +4,7 @@ import { parseObj } from './geometry/obj.ts';
 import { SHAPES, type Model, type Params } from './shapes/index.ts';
 import { PAGE_SIZES_CM, type Unit } from './units.ts';
 
+export type Material = 'paper' | 'cardboard';
 export type GlueTabs = 'all' | 'joint';
 export type Cover = 'yes' | 'no';
 export type WindowStyle = 'cut' | 'film';
@@ -19,6 +20,10 @@ export const PAGE_SIZES = (Object.keys(PAGE_SIZES_CM) as PaperSize[]).map((name)
   name,
   name,
 ]);
+export const MATERIALS: Option<Material>[] = [
+  ['paper', 'Paper'],
+  ['cardboard', 'Cardboard'],
+];
 export const GLUE_TABS: Option<GlueTabs>[] = [
   ['all', 'Every edge'],
   ['joint', 'One per joint'],
@@ -48,6 +53,7 @@ export interface Settings {
   diameter: number;
   unit: Unit;
   pageSize: PaperSize;
+  material: Material;
   tabs: GlueTabs;
   cover: Cover;
   windowStyle: WindowStyle;
@@ -72,6 +78,7 @@ export const DEFAULT_DESIGN: Design = {
     diameter: 11,
     unit: 'in',
     pageSize: 'Letter',
+    material: 'paper',
     tabs: 'all',
     cover: 'yes',
     windowStyle: 'cut',
@@ -169,6 +176,7 @@ export function parseDesign(text: string): Design {
       diameter,
       unit: pick(from.unit, UNITS),
       pageSize: pick(from.pageSize, PAGE_SIZES),
+      material: pick(from.material, MATERIALS),
       tabs: pick(from.tabs, GLUE_TABS),
       cover: pick(from.cover, COVERS),
       windowStyle: pick(from.windowStyle, WINDOW_STYLES),
