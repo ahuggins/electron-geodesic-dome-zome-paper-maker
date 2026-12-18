@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type SyntheticEvent } from 'react';
-import { Box, FolderOpen, Printer, Save } from 'lucide-react';
+import { Box, FileInput, FolderOpen, Printer, Save } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,6 +9,8 @@ import { DomePreview } from '@/components/DomePreview';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { STRUCTURE_ICONS } from '@/components/StructureIcons';
 import { SummaryTable } from '@/components/SummaryTable';
+import { parseObj } from '@/geometry/obj.ts';
+import { modelFaceCount } from '@/shapes/model.ts';
 import { changeParam, generateShape, getShape, shapeKey } from '@/shapes/index.ts';
 import {
   COVERS,
@@ -61,6 +63,7 @@ export default function App() {
   const radius = toCm(diameter, unit) / 2;
   const shapeDef = getShape(structure);
   const params = design.params[structure];
+  const { needsModel } = shapeDef;
 
   const setParam = (key: string, value: string) =>
     setDesign((d) => ({
@@ -68,10 +71,13 @@ export default function App() {
       params: { ...d.params, [structure]: changeParam(structure, d.params[structure], key, value) },
     }));
 
-  const data = useMemo(() => generateShape(structure, params, radius), [structure, params, radius]);
+  const data = useMemo(
+    () => generateShape(structure, params, radius, design.model),
+    [structure, params, radius, design.model],
+  );
 
   // Windows are remembered per shape. Size doesn't change which panel is which.
-  const shape = shapeKey(structure, params);
+  const shape = shapeKey(structure, params, design.model);
   // Ignore any face a file names that this shape doesn't have.
   const windows = useMemo(
     () => new Set(design.windows[shape]?.filter((face) => face < data.faces.length)),
@@ -96,11 +102,11 @@ export default function App() {
     [data, numbers, structure],
   );
   const mapPages = useMemo(() => {
-    if (!numbering) return [];
+    if (!numbering || getShape(structure).noMap) return [];
     const { width, height } = PAGE_SIZES_CM[pageSize];
     const model = { vertices: data.vertices, faces: data.faces, windows };
     return buildMapSvgs(model, numbering, { pageWidthCm: width, pageHeightCm: height });
-  }, [data, numbering, pageSize, windows]);
+  }, [data, numbering, structure, pageSize, windows]);
 
   const film = windowStyle === 'film';
   const { plain, glazed, skipped } = useMemo(() => {
@@ -137,7 +143,7 @@ export default function App() {
     if (cover === 'no') return panelPages;
     const { width, height } = PAGE_SIZES_CM[pageSize];
     const name = shapeDef.coverName ?? shapeDef.label;
-    const version = shapeDef.describe(params);
+    const version = shapeDef.describe(params, design.model);
     const title = `${name} (${version}), ${diameter} ${unit} across, ${data.faces.length} panels`;
     const instructions = buildInstructionsSvg(
       {
@@ -147,7 +153,8 @@ export default function App() {
           structure,
           onePerJoint: tabs === 'joint',
           windows: windowPages,
-          mapPage: numbering && coverPages + 1,
+          mapPage: numbering && mapPages.length > 0 ? coverPages + 1 : undefined,
+          numbered: numbering !== undefined,
           topDot: topDot === 'yes',
         }),
         panels: data.panelTypes.map((t) => ({
@@ -161,6 +168,19 @@ export default function App() {
     );
     return [instructions, ...panelPages];
   })();
+
+  async function importModel() {
+    const result = await window.domeApp.importModel();
+    if (!result.opened) return;
+    try {
+      parseObj(result.contents);
+    } catch (error) {
+      setStatus((error as Error).message);
+      return;
+    }
+    setDesign((d) => ({ ...d, model: { name: result.name, obj: result.contents } }));
+    setStatus('');
+  }
 
   async function saveDesign(saveAs = false) {
     const written = contents;
@@ -246,6 +266,19 @@ export default function App() {
           onChange={set('structure')}
           options={STRUCTURES}
         />
+        {needsModel && (
+          <div className="grid gap-1.5">
+            <Button variant="outline" onClick={importModel}>
+              <FileInput aria-hidden="true" />
+              Choose OBJ file…
+            </Button>
+            <p className="text-xs break-all text-muted-foreground">
+              {design.model
+                ? `${design.model.name}, ${modelFaceCount(design.model)} faces`
+                : 'No file chosen yet, so a cube is showing. Diameter sets the longest side of the model.'}
+            </p>
+          </div>
+        )}
         {shapeDef.controls.map((control) => (
           <SegmentedControl
             key={`${structure}-${control.key}`}
@@ -324,11 +357,13 @@ export default function App() {
           </Alert>
         )}
 
-        <SummaryTable
-          title="Struts"
-          columns={['Class', 'Length', 'Count']}
-          rows={data.strutClasses.map((s) => [s.label, `${s.length.toFixed(2)} cm`, s.count])}
-        />
+        {data.strutClasses.length > 0 && (
+          <SummaryTable
+            title="Struts"
+            columns={['Class', 'Length', 'Count']}
+            rows={data.strutClasses.map((s) => [s.label, `${s.length.toFixed(2)} cm`, s.count])}
+          />
+        )}
         <SummaryTable
           title="Panels"
           columns={['Type', data.panelTypes[0]?.size ? 'Size' : 'Edges', 'Count']}

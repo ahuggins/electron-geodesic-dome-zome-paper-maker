@@ -1,6 +1,7 @@
 // Everything the user can choose, and how it's written to and read from a .dome file.
 import type { Option } from './geometry/presets.ts';
-import { SHAPES, type Params } from './shapes/index.ts';
+import { parseObj } from './geometry/obj.ts';
+import { SHAPES, type Model, type Params } from './shapes/index.ts';
 import { PAGE_SIZES_CM, type Unit } from './units.ts';
 
 export type GlueTabs = 'all' | 'joint';
@@ -59,6 +60,8 @@ export interface Design {
   settings: Settings;
   /** Each shape's own settings, kept while another shape is chosen. */
   params: Record<string, Params>;
+  /** The file chosen for the imported-model shape. */
+  model: Model | null;
   /** Window faces, remembered separately for each shape. */
   windows: Record<string, number[]>;
 }
@@ -76,13 +79,17 @@ export const DEFAULT_DESIGN: Design = {
     topDot: 'yes',
   },
   params: Object.fromEntries(SHAPES.map((s) => [s.id, s.defaults])),
+  model: null,
   windows: {},
 };
 
 const FILE_TYPE = 'paper-dome-design';
 
 /** The file's text. Equal designs give equal text, which is how changes are spotted. */
-export function serializeDesign({ settings, params, windows }: Design) {
+/** A model file is kept in the design, so this is as much as it may hold. */
+export const MAX_MODEL_BYTES = 3_000_000;
+
+export function serializeDesign({ settings, params, model, windows }: Design) {
   const glazed = Object.entries(windows)
     .filter(([, faces]) => faces.length > 0)
     .map(([shape, faces]) => [shape, [...faces].sort((a, b) => a - b)] as const)
@@ -100,6 +107,7 @@ export function serializeDesign({ settings, params, windows }: Design) {
       version: 2,
       settings: ordered,
       params: shapes,
+      model: model && { name: model.name, obj: model.obj },
       windows: Object.fromEntries(glazed),
     },
     null,
@@ -138,6 +146,18 @@ export function parseDesign(text: string): Design {
     }),
   );
 
+  let model: Model | null = null;
+  if (file.model) {
+    const { name, obj } = file.model;
+    if (typeof name !== 'string' || typeof obj !== 'string' || obj.length > MAX_MODEL_BYTES) return fail();
+    try {
+      parseObj(obj);
+    } catch {
+      return fail();
+    }
+    model = { name, obj };
+  }
+
   const windows = Object.entries(file.windows ?? {}).map(([shape, faces]) => {
     if (!Array.isArray(faces) || !faces.every((f) => Number.isInteger(f) && f >= 0)) return fail();
     return [shape, faces as number[]] as const;
@@ -156,6 +176,7 @@ export function parseDesign(text: string): Design {
       topDot: pick(from.topDot, TOP_DOTS),
     },
     params,
+    model,
     windows: Object.fromEntries(windows),
   };
 }

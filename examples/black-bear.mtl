@@ -1,0 +1,9 @@
+newmtl fur
+Kd 0.07 0.07 0.08
+Ka 0 0 0
+newmtl muzzle
+Kd 0.62 0.48 0.32
+Ka 0 0 0
+newmtl nose
+Kd 0.02 0.02 0.02
+Ka 0 0 0

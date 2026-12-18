@@ -6,6 +6,7 @@ test('a saved design opens as it was', () => {
   const design: Design = {
     settings: { ...DEFAULT_DESIGN.settings, structure: 'zome', windowStyle: 'film' },
     params: { ...DEFAULT_DESIGN.params, zome: { sides: '12', slope: '45', levels: '12' } },
+    model: null,
     windows: { zome: [4, 1], unused: [] },
   };
   const opened = parseDesign(serializeDesign(design));
@@ -22,6 +23,8 @@ test('files the app could not have written are refused', () => {
     { ...good, params: { ...good.params, dome: { ...good.params.dome, frequency: '99' } } },
     { ...good, params: { ...good.params, zome: { sides: '8', slope: '45', levels: '11' } } },
     { ...good, params: { ...good.params, yurt: undefined } },
+    { ...good, model: { name: 'x.obj', obj: 'not a model' } },
+    { ...good, model: { name: 5, obj: 'v 0 0 0' } },
     { ...good, settings: { ...good.settings, diameter: -1 } },
     { ...good, windows: { x: ['1'] } },
   ];

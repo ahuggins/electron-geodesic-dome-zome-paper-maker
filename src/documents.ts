@@ -107,6 +107,24 @@ export function handleDocuments() {
     }
   });
 
+  ipcMain.handle('import-model', (event): ImportModelResult => {
+    const [path] =
+      dialog.showOpenDialogSync(windowOf(event), {
+        title: 'Choose a 3D model',
+        filters: [{ name: 'OBJ model', extensions: ['obj'] }],
+        properties: ['openFile'],
+      }) ?? [];
+    if (!path) return { opened: false };
+    try {
+      if (statSync(path).size > 3_000_000)
+        throw new Error('The file is too large. Simplify the model first.');
+      return { opened: true, name: basename(path), contents: readFileSync(path, 'utf8') };
+    } catch (error) {
+      dialog.showErrorBox('Could not open the model', String(error));
+      return { opened: false };
+    }
+  });
+
   ipcMain.handle('accept-design', (event) => {
     const win = windowOf(event);
     const doc = docFor(win);

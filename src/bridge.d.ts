@@ -22,10 +22,14 @@ type OpenDesignResult =
   | { opened: false; savedName?: string }
   | { opened: true; contents: string; name: string; savedName?: string };
 
+/** A 3D model file picked in the Import dialog. */
+type ImportModelResult = { opened: false } | { opened: true; name: string; contents: string };
+
 interface DomeApp {
   setDocument(state: DocumentState): Promise<void>;
   saveDesign(saveAs: boolean): Promise<SaveDesignResult>;
   openDesign(): Promise<OpenDesignResult>;
+  importModel(): Promise<ImportModelResult>;
   /** Call once an opened file has been read successfully. */
   acceptDesign(): Promise<void>;
   print(): Promise<{ success: boolean; reason: string }>;

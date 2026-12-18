@@ -6,6 +6,7 @@ const domeApp: DomeApp = {
   setDocument: (state) => ipcRenderer.invoke('set-document', state),
   saveDesign: (saveAs) => ipcRenderer.invoke('save-design', saveAs),
   openDesign: () => ipcRenderer.invoke('open-design'),
+  importModel: () => ipcRenderer.invoke('import-model'),
   acceptDesign: () => ipcRenderer.invoke('accept-design'),
   versions: {
     node: process.versions.node,

@@ -15,10 +15,31 @@ export function flattenPanel(
     tabEdges = panel.vertices3d.map(() => true),
   }: { tabHeight?: number; tabInset?: number; tabEdges?: boolean[] } = {},
 ): FlatPanel {
-  // Project onto the panel's own plane, with the first edge along x.
-  const [origin, second, third] = panel.vertices3d;
-  const u = normalize(sub(second, origin));
-  const v = cross(normalize(cross(u, sub(third, origin))), u);
+  // Project onto the panel's own plane, with the first edge along x. The plane is the best
+  // fit through every corner, so a face that is very slightly bent still comes out evenly.
+  const [origin, second] = panel.vertices3d;
+  const normal = normalize(
+    panel.vertices3d.reduce<Vec3>(
+      (sum, p, i) => {
+        const q = panel.vertices3d[(i + 1) % panel.vertices3d.length];
+        return [
+          sum[0] + (p[1] - q[1]) * (p[2] + q[2]),
+          sum[1] + (p[2] - q[2]) * (p[0] + q[0]),
+          sum[2] + (p[0] - q[0]) * (p[1] + q[1]),
+        ];
+      },
+      [0, 0, 0],
+    ),
+  );
+  const along = sub(second, origin);
+  const u = normalize(
+    sub(along, [
+      normal[0] * dot(along, normal),
+      normal[1] * dot(along, normal),
+      normal[2] * dot(along, normal),
+    ]),
+  );
+  const v = cross(normal, u);
   // Negative y: SVG's y axis points down, and positive would mirror the panel.
   const corners = panel.vertices3d.map((p): Point => [dot(sub(p, origin), u), -dot(sub(p, origin), v)]);
   const centroid = [0, 1].map((i) => corners.reduce((sum, c) => sum + c[i], 0) / corners.length);

@@ -41,6 +41,8 @@ export interface Solid {
   strutClasses: StrutClass[];
   panelInstances: PanelInstance[];
   panelTypes: PanelType[];
+  /** For a model made of several parts, which one each face is in. */
+  parts?: number[];
 }
 
 export interface FlatPanel {

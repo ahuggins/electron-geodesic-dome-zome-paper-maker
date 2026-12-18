@@ -39,4 +39,6 @@ export const STRUCTURE_ICONS: Record<string, ReactNode> = {
   archimedean: (
     <Icon d="M12 3l5 2.5 3 4.5-1 5-4.5 3.5h-5L5 15l-1-5 3-4.5ZM9.5 8.5h5L16 13l-4 3-4-3ZM12 3v5.5M7 5.5l2.5 3M17 5.5l-2.5 3M4 10l5.5-1.5M20 10l-4-1.5M5 15l3-2M19 15l-3-2M9.5 18.5 12 16l2.5 2.5" />
   ),
+  // A solid with its edges, for a model from a file.
+  model: <Icon d="M12 3l8 4.5v9L12 21l-8-4.5v-9ZM4 7.5l8 4.5 8-4.5M12 12v9M8 5.3l8 4.5" />,
 };

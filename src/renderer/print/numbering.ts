@@ -22,7 +22,7 @@ const mean = (values: number[]) => values.reduce((sum, n) => sum + n, 0) / value
  * `topDown` from the top. Joints are numbered as their first panel comes up.
  */
 export function numberModel(
-  { vertices, faces }: { vertices: Vec3[]; faces: Face[] },
+  { vertices, faces, parts }: { vertices: Vec3[]; faces: Face[]; parts?: number[] },
   { topDown = false } = {},
 ): Numbering {
   const angles = fromTop(vertices);
@@ -36,15 +36,28 @@ export function numberModel(
   });
 
   // Panels within most of a panel's height of each other make one row.
-  const rowHeight =
-    0.6 * mean(faces.map((f) => Math.max(...f.map((v) => angles[v])) - Math.min(...f.map((v) => angles[v]))));
-  const rows: (typeof spots)[] = [];
-  for (const spot of [...spots].sort((a, b) => a.down - b.down)) {
-    const row = rows[rows.length - 1];
-    if (row && spot.down - row[0].down < rowHeight) row.push(spot);
-    else rows.push([spot]);
-  }
-  const order = rows.flatMap((row) => row.sort((a, b) => a.around - b.around)).map((spot) => spot.index);
+  const orderOf = (group: typeof spots) => {
+    const rowHeight =
+      0.6 *
+      mean(
+        group.map(
+          ({ index }) =>
+            Math.max(...faces[index].map((v) => angles[v])) - Math.min(...faces[index].map((v) => angles[v])),
+        ),
+      );
+    const rows: (typeof spots)[] = [];
+    for (const spot of [...group].sort((a, b) => a.down - b.down)) {
+      const row = rows[rows.length - 1];
+      if (row && spot.down - row[0].down < rowHeight) row.push(spot);
+      else rows.push([spot]);
+    }
+    return rows.flatMap((row) => row.sort((a, b) => a.around - b.around)).map((spot) => spot.index);
+  };
+  // A model made of parts is numbered one part after another.
+  const groups = new Map<number, typeof spots>();
+  for (const spot of spots)
+    groups.set(parts?.[spot.index] ?? 0, [...(groups.get(parts?.[spot.index] ?? 0) ?? []), spot]);
+  const order = [...groups.entries()].sort(([a], [b]) => a - b).flatMap(([, group]) => orderOf(group));
 
   const panels: number[] = [];
   order.forEach((face, i) => (panels[face] = i + 1));

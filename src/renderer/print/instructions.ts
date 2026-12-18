@@ -8,12 +8,14 @@ interface Model {
   windows?: { film: boolean; first: number; last: number };
   /** The first page of the assembly map, when panels and joints are numbered. */
   mapPage?: number;
+  /** Panels and joints are numbered, but there is no map to find them on. */
+  numbered?: boolean;
   /** Whether zome panels have their top corner marked. */
   topDot?: boolean;
 }
 
 /** The building steps that apply to this model. */
-export function buildSteps({ structure, onePerJoint, windows, mapPage, topDot = true }: Model) {
+export function buildSteps({ structure, onePerJoint, windows, mapPage, numbered, topDot = true }: Model) {
   const order = getShape(structure).order({ topDot });
   const sheets =
     windows &&
@@ -21,7 +23,11 @@ export function buildSteps({ structure, onePerJoint, windows, mapPage, topDot = 
   const glazing = windows?.film
     ? `The window panels are on ${sheets}. Print those on clear film made for your type of printer.`
     : `The window panels are on ${sheets}. Also cut out the middle marked Window.`;
-  const matching = mapPage ? 'the same number, such as C12 to C12' : 'matching letters';
+  const matching = mapPage
+    ? 'the same number, such as C12 to C12'
+    : numbered
+      ? 'matching numbers'
+      : 'matching letters';
   return [
     'Cut along the solid lines. Card stock holds its shape better than paper.',
     ...(windows ? [glazing] : []),
