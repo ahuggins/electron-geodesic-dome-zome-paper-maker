@@ -33,7 +33,7 @@ import { layoutPages } from '@/layout/pageLayout.ts';
 import { buildInstructionsSvg, buildPageSvg } from '@/print/svgPage.ts';
 import { buildSteps } from '@/print/instructions.ts';
 import { buildMapSvgs } from '@/print/map.ts';
-import { buildTemplatePages, describeEdges, makeTemplates } from '@/print/templates.ts';
+import { buildTemplatePages, describeEdges, makeTemplates, outlineOfType } from '@/print/templates.ts';
 import { numberModel } from '@/print/numbering.ts';
 import { PAGE_SIZES_CM, toCm } from '@/units.ts';
 import { useSystemTheme } from '@/useSystemTheme.ts';
@@ -109,14 +109,18 @@ export default function App() {
     () => (cardboard ? makeTemplates(data.panelInstances, windows) : undefined),
     [cardboard, data, windows],
   );
-  const mapPages = useMemo(() => {
-    if (!numbering || getShape(structure).noMap) return [];
-    const { width, height } = PAGE_SIZES_CM[pageSize];
-    const model = { vertices: data.vertices, faces: data.faces, windows };
-    // On cardboard each place says which template its piece is cut from.
-    const labels = cut && data.faces.map((_, i) => `${cut.letterOf[i]}${numbering.panels[i]}`);
-    return buildMapSvgs(model, numbering, { pageWidthCm: width, pageHeightCm: height }, labels);
-  }, [data, numbering, structure, pageSize, windows, cut]);
+  const makeMaps = useCallback(
+    (steps?: string[]) => {
+      if (!numbering || getShape(structure).noMap) return [];
+      const { width, height } = PAGE_SIZES_CM[pageSize];
+      const model = { vertices: data.vertices, faces: data.faces, windows };
+      // On cardboard each place says which template its piece is cut from.
+      const labels = cut && data.faces.map((_, i) => `${cut.letterOf[i]}${numbering.panels[i]}`);
+      return buildMapSvgs(model, numbering, { pageWidthCm: width, pageHeightCm: height }, labels, steps);
+    },
+    [data, numbering, structure, pageSize, windows, cut],
+  );
+  const mapPages = useMemo(() => makeMaps(), [makeMaps]);
 
   const film = windowStyle === 'film';
   const { plain, glazed, skipped } = useMemo(() => {
@@ -156,42 +160,48 @@ export default function App() {
     : undefined;
 
   const pages = (() => {
-    const panelPages = cardboard ? [...mapPages, ...sheets.pages] : [...mapPages, ...plain, ...glazed];
+    const printed = cardboard ? sheets.pages : [...plain, ...glazed];
+    const panelPages = [...mapPages, ...printed];
     if (cover === 'no') return panelPages;
     const { width, height } = PAGE_SIZES_CM[pageSize];
     const name = shapeDef.coverName ?? shapeDef.label;
     const version = shapeDef.describe(params, design.model);
     const title = `${name} (${version}), ${diameter} ${unit} across, ${data.faces.length} panels`;
+    const steps = buildSteps({
+      structure,
+      onePerJoint: tabs === 'joint',
+      windows: windowPages,
+      mapPage: numbering && mapPages.length > 0 ? coverPages + 1 : undefined,
+      numbered: numbering !== undefined,
+      material,
+      hasWindows: windows.size > 0,
+      topDot: topDot === 'yes',
+    });
+    // With an assembly map, the steps go on it, above the map.
+    const withMap = mapPages.length > 0;
     const instructions = buildInstructionsSvg(
       {
         title,
         model: { vertices: data.vertices, faces: data.faces, windows },
-        steps: buildSteps({
-          structure,
-          onePerJoint: tabs === 'joint',
-          windows: windowPages,
-          mapPage: numbering && mapPages.length > 0 ? coverPages + 1 : undefined,
-          numbered: numbering !== undefined,
-          material,
-          hasWindows: windows.size > 0,
-          topDot: topDot === 'yes',
-        }),
+        steps: withMap ? [] : steps,
         panels: cut
           ? cut.templates.map((t) => ({
               name: `template ${t.name}${t.cutout ? ' (window)' : ''}`,
               detail: describeEdges(t.corners, unit),
               count: t.count,
+              corners: t.corners,
             }))
           : data.panelTypes.map((t) => ({
               name: t.name,
               detail: t.size ?? `edges ${t.edgeClasses!.join('-')}`,
               count: t.count,
+              corners: outlineOfType(data.panelInstances, t.name),
             })),
         check: unit === 'in' ? { cm: toCm(4, 'in'), label: '4 inches' } : { cm: 10, label: '10 cm' },
       },
       { pageWidthCm: width, pageHeightCm: height },
     );
-    return [instructions, ...panelPages];
+    return [instructions, ...(withMap ? makeMaps(steps) : mapPages), ...printed];
   })();
 
   async function importModel() {

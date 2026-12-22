@@ -1,6 +1,6 @@
 // The assembly map: every panel's number, where it goes on the model.
 import { fromTop, type Numbering } from './numbering.ts';
-import { credit, openPage, type PageSize } from './svgPage.ts';
+import { credit, openPage, stepsBlock, type PageSize } from './svgPage.ts';
 import type { Model } from './picture.ts';
 import type { Point } from '../types.ts';
 
@@ -15,6 +15,8 @@ export function buildMapSvgs(
   page: PageSize,
   /** What to write on each face instead of its number, such as a template letter and the number. */
   labels?: string[],
+  /** Written above the map on the first page. */
+  steps: string[] = [],
 ) {
   const angles = fromTop(vertices);
   const split = Math.max(...angles) > Math.PI * 0.75;
@@ -37,18 +39,22 @@ export function buildMapSvgs(
     const used = shown.flatMap(({ face }) => face.map((v) => flat[v]));
     const [xs, ys] = [0, 1].map((i) => used.map((p) => p[i]));
     const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    const top = 3.9;
+    // One map needs no caption; two need to say which half each shows.
+    const heading = !split
+      ? ''
+      : under
+        ? 'The bottom half, seen from underneath.'
+        : 'The top half, seen from above.';
+
+    // The steps, on the first page, come before the caption and the map.
+    const block = !under && steps.length ? stepsBlock(steps, 3.2) : undefined;
+    const captionY = block ? block.end : 3.3;
+    const top = captionY + (heading ? 0.6 : block ? 0 : -0.1);
     const width = page.pageWidthCm - 3;
     const height = page.pageHeightCm - top - 1.5;
     const scale = Math.min(width / (maxX - minX), height / (maxY - minY));
     const left = (page.pageWidthCm - (maxX - minX) * scale) / 2;
     const place = ([x, y]: Point): Point => [left + (x - minX) * scale, top + (y - minY) * scale];
-
-    const heading = !split
-      ? 'Seen from above, with the front of the model at the bottom.'
-      : under
-        ? 'The bottom half, seen from underneath.'
-        : 'The top half, seen from above.';
 
     const shapes: string[] = [];
     const numbers: string[] = [];
@@ -80,7 +86,8 @@ export function buildMapSvgs(
     return [
       ...openPage(page),
       `<text x="2" y="2.2" font-size="0.8" fill="black">Assembly map</text>`,
-      `<text x="2" y="3.3" font-size="0.38" fill="black">${heading}</text>`,
+      ...(block?.parts ?? []),
+      heading && `<text x="2" y="${captionY.toFixed(3)}" font-size="0.38" fill="black">${heading}</text>`,
       ...shapes,
       ...numbers,
       credit(page),

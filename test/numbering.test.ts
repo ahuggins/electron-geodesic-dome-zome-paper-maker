@@ -38,6 +38,33 @@ test('every panel has its own number and every joint number is on two sides', ()
   }
 });
 
+test('the steps sit above the first map and the map still fits the paper', () => {
+  const steps = ['Cut out every panel.', 'Glue the tabs. '.repeat(12), 'Join the panels in number order.'];
+  for (const { width, height } of Object.values(PAGE_SIZES_CM)) {
+    for (const { name, data } of samples) {
+      const pages = buildMapSvgs(
+        { ...data, windows: new Set() },
+        numberModel(data),
+        { pageWidthCm: width, pageHeightCm: height },
+        undefined,
+        steps,
+      );
+      assert.ok(pages[0].includes('Cut out every panel.'), name);
+      assert.ok(
+        pages.slice(1).every((svg) => !svg.includes('Cut out every panel.')),
+        name,
+      );
+      // Step lines start at the left margin or just inside it.
+      const rows = [...pages[0].matchAll(/<text x="(?:2|2\.6)" y="([\d.]+)"/g)].map((m) => Number(m[1]));
+      const lastText = Math.max(...rows);
+      const shapes = [...pages[0].matchAll(/<polygon points="([^"]+)"/g)];
+      const ys = shapes.flatMap((m) => m[1].split(' ').map((p) => Number(p.split(',')[1])));
+      assert.ok(Math.min(...ys) > lastText - 0.5, name);
+      assert.ok(Math.max(...ys) <= height - 1, name);
+    }
+  }
+});
+
 test('the assembly map shows every panel once, on the paper', () => {
   for (const { width, height } of Object.values(PAGE_SIZES_CM)) {
     for (const { name, data } of samples) {
@@ -49,7 +76,7 @@ test('the assembly map shows every panel once, on the paper', () => {
       assert.equal(shapes.length, data.faces.length, name);
       const points = shapes.flatMap((m) => m[1].split(' ').map((p) => p.split(',').map(Number)));
       assert.ok(
-        points.every(([x, y]) => x >= 0 && x <= width && y >= 3.5 && y <= height - 1),
+        points.every(([x, y]) => x >= 0 && x <= width && y >= 3 && y <= height - 1),
         name,
       );
     }
