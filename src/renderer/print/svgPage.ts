@@ -165,10 +165,16 @@ export interface Instructions {
   title: string;
   model: Model;
   steps: string[];
-  panels: { name: string; detail: string; count: number }[];
+  /** `corners` are the flat shape, drawn as a small picture beside the name. */
+  panels: { name: string; detail: string; count: number; corners?: Point[] }[];
   /** A line of known length, to check the printer didn't rescale the page. */
   check: { cm: number; label: string };
 }
+
+/** Width of a bank card (ISO/IEC 7810 ID-1): 85.60 mm. */
+const CARD_WIDTH_CM = 8.56;
+/** Length of any US bill, whatever the denomination: 6.14 in. */
+const DOLLAR_LENGTH_CM = 15.6;
 
 const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
@@ -182,59 +188,148 @@ function wrap(text: string, length = 72) {
   }, []);
 }
 
-/** The cover sheet: what the model looks like, how to build it and what it is made of. */
+/**
+ * The panel types as a grid of cards. Each is the shape itself, as large as the
+ * card allows, with its count and name written inside it and its size underneath.
+ * More types get narrower cards, so the grid stays short.
+ */
+function panelCards(
+  panels: Instructions['panels'],
+  top: number,
+  left: number,
+  width: number,
+  boxHeight: number,
+) {
+  const columns = panels.length > 8 ? 4 : panels.length > 2 ? 3 : Math.max(1, panels.length);
+  const cardWidth = width / columns;
+  const boxWidth = cardWidth - 0.4;
+  const rows = Math.ceil(panels.length / columns);
+  const detailRows = (detail: string) => wrap(detail, columns === 4 ? 24 : 30);
+  const rowHeights = Array.from({ length: rows }, (_, r) =>
+    Math.max(...panels.slice(r * columns, (r + 1) * columns).map((p) => detailRows(p.detail).length)),
+  ).map((lines) => boxHeight + 0.2 + lines * 0.42 + 0.35);
+
+  const parts: string[] = [];
+  let y = top;
+  panels.forEach(({ name, detail, count, corners }, i) => {
+    if (i % columns === 0 && i > 0) y += rowHeights[i / columns - 1];
+    const x = left + (i % columns) * cardWidth;
+    let label: Point = [x + boxWidth / 2, y + boxHeight / 2];
+    if (corners) {
+      const [xs, ys] = [0, 1].map((k) => corners.map((c) => c[k]));
+      const [minX, minY] = [Math.min(...xs), Math.min(...ys)];
+      const [w, h] = [Math.max(...xs) - minX, Math.max(...ys) - minY];
+      const scale = Math.min(boxWidth / w, boxHeight / h);
+      const [dx, dy] = [x + (boxWidth - w * scale) / 2, y + (boxHeight - h * scale) / 2];
+      const place = ([cx, cy]: Point): Point => [dx + (cx - minX) * scale, dy + (cy - minY) * scale];
+      const placed = corners.map(place);
+      parts.push(
+        `<polygon points="${placed.map(([px, py]) => `${px.toFixed(3)},${py.toFixed(3)}`).join(' ')}" fill="none" stroke="black" stroke-width="0.04" stroke-linejoin="round" />`,
+      );
+      label = [0, 1].map((k) => placed.reduce((sum, c) => sum + c[k], 0) / placed.length) as Point;
+    }
+    // A white halo keeps the words readable where they cross an edge of a thin shape.
+    parts.push(
+      `<text x="${label[0].toFixed(3)}" y="${label[1].toFixed(3)}" font-size="0.378" text-anchor="middle" dominant-baseline="central" fill="black" stroke="white" stroke-width="0.12" paint-order="stroke">${escape(`${count} × ${name}`)}</text>`,
+    );
+    detailRows(detail).forEach((row, r) =>
+      parts.push(
+        `<text x="${(x + boxWidth / 2).toFixed(3)}" y="${(y + boxHeight + 0.5 + r * 0.42).toFixed(3)}" font-size="0.32" text-anchor="middle" fill="black">${escape(row)}</text>`,
+      ),
+    );
+  });
+  return { parts, boxHeight, height: rowHeights.reduce((sum, h) => sum + h, 0) };
+}
+
+/** The steps as a numbered list from height `y`, with the height where it ends. */
+export function stepsBlock(steps: string[], y: number, left = 2) {
+  const parts: string[] = [];
+  const line = (content: string, size: number, x: number) => {
+    parts.push(
+      `<text x="${x}" y="${y.toFixed(3)}" font-size="${size}" fill="black">${escape(content)}</text>`,
+    );
+    y += size * 1.6;
+  };
+  line('Steps', 0.5, left);
+  steps.forEach((step, i) => {
+    wrap(step).forEach((text, row) =>
+      line(row === 0 ? `${i + 1}. ${text}` : text, 0.38, row === 0 ? left : left + 0.6),
+    );
+    y += 0.15;
+  });
+  return { parts, end: y + 0.5 };
+}
+
+/** The print scale test, from height `y`: one line with a mark for each thing to measure it by. */
+function scaleTest(check: Instructions['check'], y: number, left: number) {
+  const parts: string[] = [];
+  const line = (content: string, size: number) => {
+    parts.push(
+      `<text x="${left}" y="${y.toFixed(3)}" font-size="${size}" fill="black">${escape(content)}</text>`,
+    );
+    y += size * 1.6;
+  };
+  line('Print scale test', 0.5);
+  line('Hold a ruler, card or bill to the line. If a mark is off, print again at 100%.', 0.38);
+  y += 0.5;
+  const end = left + DOLLAR_LENGTH_CM;
+  const marks = [
+    { cm: CARD_WIDTH_CM, label: 'Credit card width', above: false },
+    { cm: check.cm, label: check.label, above: true },
+    { cm: DOLLAR_LENGTH_CM, label: 'Any US bill, end to end', above: false },
+  ];
+  parts.push(
+    `<path d="M ${left} ${y} H ${end} M ${left} ${y - 0.25} v 0.5${marks
+      .map(({ cm }) => ` M ${left + cm} ${y - 0.25} v 0.5`)
+      .join('')}" fill="none" stroke="black" stroke-width="0.03" />`,
+  );
+  for (const { cm, label, above } of marks) {
+    const anchor = cm === DOLLAR_LENGTH_CM ? 'end' : 'middle';
+    parts.push(
+      `<text x="${(left + cm).toFixed(3)}" y="${(above ? y - 0.4 : y + 0.75).toFixed(3)}" font-size="0.32" text-anchor="${anchor}" fill="black">${escape(label)}</text>`,
+    );
+  }
+  return { parts, end: y + 1.9 };
+}
+
+/**
+ * The cover sheet, top to bottom: the print scale test, a side view of the
+ * finished model and the panels to cut. The steps go on the assembly map page when
+ * there is one, so pass none here then.
+ */
 export function buildInstructionsSvg({ title, model, steps, panels, check }: Instructions, page: PageSize) {
   const left = 2;
+  const width = page.pageWidthCm - left * 2;
+  const parts = [...openPage(page)];
 
-  /** Everything under the picture, laid out from height `y`. */
-  function body(y: number) {
-    const parts: string[] = [];
-    const line = (content: string, size = 0.38, x = left, gap = size * 1.6) => {
-      parts.push(
-        `<text x="${x}" y="${y.toFixed(3)}" font-size="${size}" fill="black">${escape(content)}</text>`,
-      );
-      y += gap;
-    };
-
-    line('Check the size first', 0.5);
-    line(`This line should measure exactly ${check.label}. If not, print again at 100%.`);
-    const end = left + check.cm;
-    parts.push(
-      `<path d="M ${left} ${y} H ${end} M ${left} ${y - 0.2} v 0.4 M ${end} ${y - 0.2} v 0.4" fill="none" stroke="black" stroke-width="0.03" />`,
-    );
-    y += 1.2;
-
-    line('Steps', 0.5);
-    steps.forEach((step, i) => {
-      wrap(step).forEach((text, row) =>
-        line(row === 0 ? `${i + 1}. ${text}` : text, 0.38, row === 0 ? left : left + 0.6),
-      );
-      y += 0.15;
-    });
-    y += 0.5;
-
-    line('Panels', 0.5);
-    for (const { name, detail, count } of panels) line(`${count} × ${name}: ${detail}`);
-    return { parts, end: y };
+  const scale = scaleTest(check, 2.2, left);
+  parts.push(...scale.parts);
+  let y = scale.end;
+  if (steps.length) {
+    const block = stepsBlock(steps, y, left);
+    parts.push(...block.parts);
+    y = block.end;
   }
+  // The panels go last, as big as they can be while the picture keeps a decent size.
+  const bottom = page.pageHeightCm - 1.2;
+  const captionRoom = 1.2;
+  const headingRoom = 0.9;
+  const wanted = 7;
+  let cards = panelCards(panels, 0, left, width, 1.7);
+  for (const boxHeight of [4.4, 3.9, 3.4, 3, 2.6, 2.3, 2, 1.7]) {
+    cards = panelCards(panels, 0, left, width, boxHeight);
+    if (bottom - headingRoom - cards.height - captionRoom - y >= wanted) break;
+  }
+  const cardsTop = bottom - cards.height;
 
-  // The picture takes whatever height the text leaves, within reason.
-  const pictureTop = 3.9;
-  const room = page.pageHeightCm - pictureTop - 0.9 - body(0).end - 1;
-  const picture = {
-    x: left,
-    y: pictureTop,
-    width: page.pageWidthCm - left * 2,
-    height: Math.min(9, Math.max(3, room)),
-  };
-
-  return [
-    ...openPage(page),
-    `<text x="${left}" y="2.2" font-size="0.8" fill="black">How to build your model</text>`,
-    `<text x="${left}" y="3.48" font-size="0.42" fill="black">${escape(title)}</text>`,
+  const picture = { x: left, y, width, height: Math.max(1, cardsTop - headingRoom - captionRoom - y) };
+  parts.push(
     drawModel(model, picture),
-    ...body(picture.y + picture.height + 0.9).parts,
+    `<text x="${page.pageWidthCm / 2}" y="${(picture.y + picture.height + 0.8).toFixed(3)}" font-size="0.42" text-anchor="middle" fill="black">${escape(title)}</text>`,
+    `<text x="${left}" y="${(cardsTop - 0.4).toFixed(3)}" font-size="0.5" fill="black">Panels</text>`,
+    ...panelCards(panels, cardsTop, left, width, cards.boxHeight).parts,
     credit(page),
     '</svg>',
-  ].join('\n');
+  );
+  return parts.join('\n');
 }

@@ -15,15 +15,15 @@ interface Box {
   height: number;
 }
 
-// Seen from a little to one side and above, much like the 3D preview starts,
-// and from straight overhead with the same side towards the reader.
+// Seen from a little to one side and above, much like the 3D preview starts.
+// The overhead view is on the assembly map.
 const TURN = 0.25;
 const TILT = 0.45;
 const RIGHT: Vec3 = [Math.cos(TURN), 0, -Math.sin(TURN)];
 const LIGHT = normalize([-0.4, 0.8, 0.6]);
 const GAP = 1;
 
-const VIEWS = [TILT, Math.PI / 2].map((tilt) => {
+const VIEWS = [TILT].map((tilt) => {
   const towardsViewer: Vec3 = [
     Math.sin(TURN) * Math.cos(tilt),
     Math.sin(tilt),
@@ -33,8 +33,8 @@ const VIEWS = [TILT, Math.PI / 2].map((tilt) => {
 });
 
 /**
- * SVG polygons showing the model from the front and from above, side by side at
- * one scale, as large as fits in the box and centred in it.
+ * SVG polygons showing the model from the side, as large as fits in the box and
+ * centred in it.
  */
 export function drawModel(model: Model, box: Box) {
   const views = VIEWS.map(({ towardsViewer, up }) => {

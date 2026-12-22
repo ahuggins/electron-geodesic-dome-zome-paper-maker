@@ -27,13 +27,14 @@ test('the instruction page fits on the paper for every shape', () => {
       const rows = [...svg.matchAll(/<text x="[\d.]+" y="([\d.]+)"/g)].map((m) => Number(m[1]));
       // The last row is the credit, which belongs in the margin.
       assert.ok(Math.max(...rows.slice(0, -1)) < height - 1, name);
-      // The drawing stays on the page, above the first heading under it.
+      // The drawing stays on the page, above the Panels heading. These test panels have no outlines, so every polygon is the drawing.
+      const panelsRow = Number(svg.match(/y="([\d.]+)"[^>]*>Panels</)![1]);
       const points = [...svg.matchAll(/<polygon points="([^"]+)"/g)].flatMap((m) =>
         m[1].split(' ').map((p) => p.split(',').map(Number)),
       );
       assert.ok(points.length > 0, name);
       assert.ok(
-        points.every(([x, y]) => x >= 0 && x <= width && y > 3.5 && y < rows[2]),
+        points.every(([x, y]) => x >= 0 && x <= width && y > 2 && y < panelsRow),
         name,
       );
     }

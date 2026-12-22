@@ -27,6 +27,13 @@ export function makeTemplates(panels: PanelInstance[], windows: ReadonlySet<numb
   return { templates, letterOf: typeOf };
 }
 
+/** The flat shape of the first panel with this type name, without tabs. */
+export function outlineOfType(panels: PanelInstance[], typeName: string): Point[] | undefined {
+  const panel = panels.find((p) => p.typeName === typeName);
+  if (!panel) return undefined;
+  return flattenPanel(panel, { tabEdges: panel.vertices3d.map(() => false) }).corners;
+}
+
 /** Edges of equal length together, such as "2 × 12.3, 2 × 8.1 cm". */
 export function describeEdges(corners: Point[], unit: Unit) {
   const digits = unit === 'in' ? 2 : 1;
